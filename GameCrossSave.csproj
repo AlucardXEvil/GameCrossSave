@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>MSB3277</NoWarn>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GameCrossSave</AssemblyName>
+    <RootNamespace>GameCrossSave</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>GameCrossSave</Product>
+    <Authors>https://space.bilibili.com/1736447535</Authors>
+    <Description>轻量级局域网游戏存档同步工具（完全免费开源）</Description>
+    <Copyright>Copyright © 2026 https://space.bilibili.com/1736447535 (MIT License)</Copyright>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <DefaultItemExcludes>$(DefaultItemExcludes);dist\**;docs\**</DefaultItemExcludes>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="wwwroot\**;dist\**;docs\**;Assets\**" />
+    <None Remove="dist\**;docs\**;Assets\**" />
+    <EmbeddedResource Include="wwwroot\index.html" />
+    <EmbeddedResource Include="Assets\app.ico" />
+    <EmbeddedResource Include="Assets\logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+</Project>

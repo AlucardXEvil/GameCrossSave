@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameCrossSave</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #162032;
+      --surface-hover: #1c283d;
+      --border: #243247;
+      --border-strong: #334663;
+      --text: #e2e8f0;
+      --text-strong: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --green-text: #34d399;
+      --blue: #38bdf8;
+      --blue-bg: rgba(59, 130, 246, 0.16);
+      --blue-text: #60a5fa;
+      --violet: #8b5cf6;
+      --violet-bg: rgba(139, 92, 246, 0.16);
+      --violet-text: #a78bfa;
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.16);
+      --amber-text: #fbbf24;
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --red-text: #f87171;
+      --muted-bg: rgba(148, 163, 184, 0.12);
+      --input-bg: #0d1526;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+      --radius: 10px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #1e293b;
+      --text-strong: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --green-text: #15803d;
+      --blue: #0284c7;
+      --blue-bg: #e0f2fe;
+      --blue-text: #0369a1;
+      --violet: #7c3aed;
+      --violet-bg: #ede9fe;
+      --violet-text: #6d28d9;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --amber-text: #b45309;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --red-text: #b91c1c;
+      --muted-bg: #f1f5f9;
+      --input-bg: #ffffff;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.48;
+      font-size: 13.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px 18px 42px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 15px 18px;
+      margin-bottom: 13px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .logo-img {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: block;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-strong);
+      letter-spacing: -0.01em;
+    }
+
+    .local-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .code-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .code-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .code-pill span { color: var(--muted); }
+
+    /* Inputs & Buttons */
+    input[type="text"], input[type="number"], select {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      color: var(--text-strong);
+      background: var(--input-bg);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      background: var(--surface-2);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; border-color: transparent; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: transparent; }
+
+    .btn-green { background: var(--green); color: #fff; border-color: transparent; }
+    .btn-green:hover:not(:disabled) { filter: brightness(0.92); border-color: transparent; }
+
+    .btn-amber { background: var(--amber); color: #111827; font-weight: 600; border-color: transparent; }
+    .btn-amber:hover:not(:disabled) { filter: brightness(0.94); border-color: transparent; }
+
+    .btn-danger { background: transparent; color: var(--red-text); border-color: var(--border); }
+    .btn-danger:hover:not(:disabled) { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.4); }
+
+    .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+
+    /* Section Head */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-strong);
+      margin: 0;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Moonlight-style Peer Tiles */
+    .peer-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .peer-tile {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      min-width: 215px;
+      cursor: pointer;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      transition: all 0.15s;
+    }
+
+    .peer-tile:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .peer-tile.active {
+      border-color: var(--primary);
+      background: var(--blue-bg);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+
+    .peer-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .peer-tile.active .peer-icon {
+      color: var(--blue-text);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .peer-dot {
+      position: absolute;
+      right: -3px;
+      top: -3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      background: var(--muted);
+    }
+
+    .peer-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .peer-dot.offline { background: var(--red); }
+
+    .peer-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .peer-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .peer-addr {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .peer-state {
+      font-size: 11.5px;
+      margin-top: 1px;
+    }
+    .peer-state.online { color: var(--green-text); }
+    .peer-state.offline { color: var(--red-text); }
+
+    .peer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .guided-empty {
+      width: 100%;
+      border: 1px dashed var(--border-strong);
+      background: var(--surface-2);
+      border-radius: 9px;
+      padding: 16px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Banners */
+    .banner {
+      padding: 9px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .banner.warn { background: var(--amber-bg); border: 1px solid rgba(245, 158, 11, 0.35); color: var(--amber-text); }
+    .banner.err { background: var(--red-bg); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--red-text); }
+
+    /* Game Cards */
+    .game-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .game-row {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 13px 15px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.45fr) minmax(170px, 1fr) minmax(185px, 1.05fr) auto;
+      gap: 12px;
+      align-items: center;
+      background: var(--surface-2);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .game-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .game-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .game-cover {
+      position: relative;
+      width: 116px;
+      height: 65px;
+      border-radius: 7px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .game-cover.clickable {
+      cursor: pointer;
+    }
+
+    .game-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cover-placeholder {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(139, 92, 246, 0.24));
+      color: var(--text-strong);
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.02em;
+    }
+
+    .cover-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.68);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .game-cover.clickable:hover .cover-overlay {
+      opacity: 1;
+    }
+
+    .cover-editor-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cover-preview-box {
+      width: 128px;
+      height: 72px;
+      border-radius: 8px;
+      border: 1px dashed var(--border-strong);
+      background: var(--input-bg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .cover-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .game-row:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .game-row.st-synced { border-left-color: var(--green); }
+    .game-row.st-local_newer { border-left-color: var(--primary); }
+    .game-row.st-remote_newer { border-left-color: var(--violet); }
+    .game-row.st-conflict { border-left-color: var(--amber); }
+
+    @media (max-width: 900px) {
+      .game-row { grid-template-columns: 1fr; }
+    }
+
+    .game-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+
+    .badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      line-height: 1.35;
+    }
+
+    .badge-synced { background: var(--green-bg); color: var(--green-text); }
+    .badge-local_newer { background: var(--blue-bg); color: var(--blue-text); }
+    .badge-remote_newer { background: var(--violet-bg); color: var(--violet-text); }
+    .badge-conflict { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-muted { background: var(--muted-bg); color: var(--muted); }
+
+    .game-reason {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .game-reason.conflict { color: var(--amber-text); }
+
+    .game-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 360px;
+    }
+
+    .snap-box {
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+
+    .snap-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .snap-detail { color: var(--text); font-size: 12px; }
+    .snap-empty { color: var(--muted); font-size: 12px; }
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+    }
+
+    .modal h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      color: var(--text-strong);
+    }
+
+    .form-group { margin-bottom: 13px; }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-strong);
+      margin-bottom: 4px;
+    }
+
+    .field-help {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .form-group input[type="text"],
+    .form-group input[type="number"],
+    .form-group select {
+      width: 100%;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 8px;
+    }
+    .input-with-btn input { flex: 1; }
+
+    .check-row {
+      display: flex !important;
+      align-items: center;
+      gap: 6px;
+      font-weight: 400 !important;
+      margin-top: 6px;
+      font-size: 12px !important;
+      color: var(--muted) !important;
+      cursor: pointer;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .backup-item {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+
+    .help-step {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 9px;
+    }
+
+    .help-step-title {
+      font-weight: 600;
+      color: var(--text-strong);
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+
+    .help-step-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Toasts */
+    .toast-wrap {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .toast {
+      background: var(--surface-2);
+      color: var(--text-strong);
+      border: 1px solid var(--border-strong);
+      padding: 9px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+    .toast.success { border-left: 3px solid var(--green); }
+    .toast.error { border-left: 3px solid var(--red); }
+    .toast.warn { border-left: 3px solid var(--amber); }
+
+    /* Footer & Copyright Notice */
+    .app-footer {
+      margin-top: 14px;
+      padding: 6px 4px 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .footer-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: var(--blue-text);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .footer-link:hover {
+      filter: brightness(1.15);
+    }
+
+    .notice-callout {
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .notice-callout strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13.5px;
+    }
+
+    .notice-info-card {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 9px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .notice-info-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #welcomeModal .modal {
+      max-width: 580px;
+    }
+
+    .philosophy-box {
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      background: var(--blue-bg);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text);
+    }
+
+    .philosophy-title {
+      font-weight: 700;
+      color: var(--text-strong);
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Bar -->
+    <div class="card topbar">
+      <div class="brand">
+        <img class="logo-img" src="/logo.png" alt="GameCrossSave" />
+        <div class="brand-title">GameCrossSave</div>
+        <div class="local-pill num" id="localInfoText">正在加载本机信息...</div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="code-pill num" onclick="openSettingsModal()" title="两台电脑配对码需一致，点击可修改">
+          <span>配对码</span>
+          <strong id="pairCodeDisplay">------</strong>
+        </button>
+        <button class="btn btn-sm" onclick="openSettingsModal()">设置</button>
+        <button class="btn btn-sm" onclick="openHelpModal()">使用说明</button>
+        <button class="btn btn-sm" id="themeBtn" onclick="toggleTheme()" title="切换浅色或深色界面">浅色</button>
+        <button class="btn btn-sm" onclick="refreshAll(true)">刷新</button>
+      </div>
+    </div>
+
+    <!-- Moonlight-style LAN Devices -->
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">局域网设备</h2>
+          <div class="section-sub">两台电脑连入同一局域网并打开本软件会自动出现；配对码需保持一致。</div>
+        </div>
+      </div>
+
+      <div class="peer-list" id="peerList">
+        <div class="guided-empty">正在搜索局域网设备...</div>
+      </div>
+
+      <div class="peer-toolbar">
+        <input type="text" id="manualPeerInput" placeholder="搜不到时手动输入 IP:端口，如 192.168.1.105:19527" style="width: 310px;" />
+        <button class="btn btn-sm" onclick="addManualPeer()">添加设备</button>
+        <button class="btn btn-sm" id="btnImportGames" onclick="importGamesFromPeer()" disabled title="把选中设备里配置好的游戏清单一键导入到本机">从对方导入游戏配置</button>
+        <button class="btn btn-sm" id="btnSyncCovers" onclick="syncCovers()" disabled title="将本机新增或更新的游戏封面推送给对方，同时自动补齐本机缺失的对方封面">一键同步封面</button>
+      </div>
+    </div>
+
+    <!-- Warnings / Errors -->
+    <div id="clockWarnBanner" class="banner warn"></div>
+    <div id="peerErrorBanner" class="banner err"></div>
+
+    <!-- Games & Sync -->
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="gamesTitle">游戏存档同步</h2>
+          <div class="section-sub num" id="compareSummary">连接局域网设备后自动对比两端新旧进度</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-green" id="btnSyncAll" onclick="syncAll()" disabled title="自动推送或拉取单向更新，冲突项会跳过等你确认">一键同步较新存档</button>
+          <button class="btn btn-primary" onclick="openGameModal()">+ 添加游戏</button>
+        </div>
+      </div>
+
+      <div class="game-list" id="gameList">
+        <div class="guided-empty">加载中...</div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      GameCrossSave v1.0.0 · 完全免费开源（MIT）· 若付费购买请立即退款 ·
+      <button class="footer-link" type="button" onclick="openAuthorPage()">作者 B 站主页</button>
+      ·
+      <button class="footer-link" type="button" onclick="openWelcomeModal(false)">版权与免费声明</button>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" onclick="onBackdropClick(event, closeSettingsModal)">
+    <div class="modal">
+      <h2>本机设置</h2>
+      <div class="form-group">
+        <label>设备名称</label>
+        <input type="text" id="settingDeviceName" />
+        <div class="field-help">在局域网设备列表中显示的名字，例如“台式机”或“ROG掌机”。</div>
+      </div>
+      <div class="form-group">
+        <label>局域网配对码</label>
+        <input type="text" id="settingPairCode" />
+        <div class="field-help">两台设备填写相同配对码才能互连同步，避免局域网误连。</div>
+      </div>
+      <div class="form-group">
+        <label>单游戏保留备份数</label>
+        <input type="number" id="settingMaxBackups" min="1" max="500" />
+        <div class="field-help">每次覆盖前自动打包旧存档到 backups 目录，超出份数自动清理最早的。</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeSettingsModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Game Modal -->
+  <div class="modal-backdrop" id="gameModal" onclick="onBackdropClick(event, closeGameModal)">
+    <div class="modal">
+      <h2 id="gameModalTitle">添加游戏</h2>
+      <input type="hidden" id="editGameId" />
+
+      <div class="form-group">
+        <label>游戏名称</label>
+        <input type="text" id="gameName" placeholder="例如：塞尔达反编译版" />
+        <div class="field-help">两台电脑必须填相同的游戏名才能自动配对。</div>
+      </div>
+
+      <div class="form-group">
+        <label>存档类型</label>
+        <select id="gameMode">
+          <option value="folder">文件夹（推荐，同步整个存档目录）</option>
+          <option value="file">单文件（只同步单个存档文件）</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>本地存档路径</label>
+        <div class="input-with-btn">
+          <input type="text" id="gamePath" placeholder="例如：%LOCALAPPDATA%\Game\Save 或 D:\Games\Save" />
+          <button class="btn" type="button" onclick="browsePath()">浏览选择</button>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="usePortablePath" checked />
+          浏览时自动转为环境变量路径（%LOCALAPPDATA% / %DOCUMENTS% 等，方便跨设备导入）
+        </label>
+      </div>
+
+      <div class="form-group">
+        <label>排除文件规则</label>
+        <input type="text" id="gameExcludes" placeholder="*.tmp, *.log, *.bak, Thumbs.db, desktop.ini" />
+        <div class="field-help">文件夹模式下自动忽略的临时或日志文件，逗号分隔。</div>
+      </div>
+
+      <div class="form-group">
+        <label>游戏进程名（选填）</label>
+        <input type="text" id="gameProcess" placeholder="如 game.exe，可留空" />
+        <div class="field-help">填写后检测到游戏正在运行时将禁止同步，防止热覆盖坏档。</div>
+      </div>
+
+      <div class="form-group">
+        <label>游戏封面（选填）</label>
+        <div class="cover-editor-row">
+          <div class="cover-preview-box" id="modalCoverPreview">暂无封面</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm" type="button" onclick="pickCoverImage()">选择本地图片</button>
+              <button class="btn btn-sm" type="button" onclick="clearModalCover()">清除封面</button>
+            </div>
+            <div class="field-help" style="margin-top:0;">支持 PNG / JPG / WebP，也可在此窗口直接按 Ctrl+V 粘贴剪贴板图片。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" onclick="closeGameModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveGame()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backups Modal -->
+  <div class="modal-backdrop" id="backupModal" onclick="onBackdropClick(event, closeBackupModal)">
+    <div class="modal">
+      <h2 id="backupModalTitle">备份管理</h2>
+      <div class="field-help" style="margin-top:0; margin-bottom:10px;">
+        每次同步覆盖或还原前都会自动备份当前存档，随时可一键回滚。
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="createManualBackup()">立即手动备份</button>
+        <button class="btn btn-sm" onclick="openBackupFolder()">打开备份文件夹</button>
+      </div>
+      <div id="backupList">加载中...</div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeBackupModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop" id="helpModal" onclick="onBackdropClick(event, closeHelpModal)">
+    <div class="modal">
+      <h2>使用说明</h2>
+      <div class="help-step">
+        <div class="help-step-title">1. 两台设备连入同一局域网</div>
+        <div class="help-step-desc">在台式机和 ROG 掌机上同时打开 GameCrossSave，确保右上角「配对码」一致。初次运行若弹出 Windows 防火墙请允许“专用网络”访问。</div>
+      </div>
+      <div class="help-step">
+        <div class="help-step-title">2. 配置游戏并匹配</div>
+        <div class="help-step-desc">在一台电脑点「+ 添加游戏」选好存档目录，另一台电脑选中设备后点「从对方导入游戏配置」（若两台机器盘符不同，点「编辑」改成对应路径即可）。</div>
+      </div>
+      <div class="help-step">
+        <div class="help-step-title">3. 安全同步与自动备份</div>
+        <div class="help-step-desc">点击「一键同步较新存档」即可自动完成单向同步；若两边都改过会标记「冲突」并跳过，由你手动选以哪边为准。所有覆盖前都会自动打压缩备份，可随时在「备份管理」还原。</div>
+      </div>
+      <div class="field-help">随用随开：关闭软件窗口后后台服务会立即彻底退出，不常驻托盘。</div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeHelpModal()">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome / Copyright Notice Modal -->
+  <div class="modal-backdrop" id="welcomeModal" onclick="onWelcomeBackdropClick(event)">
+    <div class="modal">
+      <h2>欢迎使用 GameCrossSave · 免费开源声明</h2>
+      <div class="notice-callout">
+        <strong>本软件完全免费、开源（MIT 许可），严禁任何形式的倒卖与二次收费。</strong>
+        防骗退款提醒：如果你是通过付费购买、收费群或付费网盘获得的本软件，请<b>立即找卖家申请退款</b>！请前往原作者主页获取免费更新与支持。
+      </div>
+      <div class="philosophy-box">
+        <div class="philosophy-title">设计理念 · 为什么坚持半自动手动配置？</div>
+        市面上不乏支持「自动识别、自动刮削」的工具，但 GameCrossSave 刻意保留了由你亲手配置存档路径这一步。存档备份是一件严肃的事——一旦机器识别错目录或静默覆盖，损失的可能是几十小时的心血，甚至让人彻底丧失对某款游戏的热情。本工具只做一件事：把几台设备间繁琐的复制粘贴简化为一键操作，自己亲手配好一次就不会再出错。<strong>比起机器，我更相信自己。</strong>
+      </div>
+      <div class="notice-info-card">
+        <div class="notice-info-row">
+          <div>
+            <div style="font-weight:600; color:var(--text-strong);">原作者 B 站主页</div>
+            <div class="num" style="font-size:12px; color:var(--muted);">https://space.bilibili.com/1736447535</div>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" onclick="openAuthorPage()">访问作者 B 站主页</button>
+        </div>
+        <div style="border-top:1px dashed var(--border); padding-top:7px; color:var(--muted);">
+          <strong style="color:var(--text);">开源协议：</strong>MIT License（欢迎学习、反馈与二次开发，分发时请保留原作者署名与版权声明）。
+        </div>
+        <div style="color:var(--muted);">
+          <strong style="color:var(--text);">本地安全说明：</strong>纯局域网本地运行，无联网上传、无广告、关闭窗口即彻底退出不常驻后台。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" type="button" onclick="acknowledgeWelcomeModal()">我知道了，开始使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    let appStatus = null;
+    let localGames = [];
+    let selectedPeer = null;
+    let compareData = null;
+    let currentBackupGameId = null;
+    let pendingCoverPath = null;
+    let pendingCoverBlob = null;
+    let pendingCoverCleared = false;
+    let pendingPreviewObjectUrl = null;
+    let lastChangeVersion = null;
+    let autoRefreshTimer = null;
+    let pendingRefreshReason = null;
+    let noticePromptedThisSession = false;
+    let welcomeRequireAck = false;
+
+    function initTheme() {
+      const saved = localStorage.getItem("gcs_theme") || "dark";
+      applyTheme(saved);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("themeBtn");
+      if (btn) btn.textContent = theme === "light" ? "深色" : "浅色";
+    }
+
+    function toggleTheme() {
+      const curr = document.documentElement.getAttribute("data-theme") || "dark";
+      const next = curr === "light" ? "dark" : "light";
+      localStorage.setItem("gcs_theme", next);
+      applyTheme(next);
+    }
+
+    function onBackdropClick(e, closeFn) {
+      if (e.target === e.currentTarget) closeFn();
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeSettingsModal();
+        closeGameModal();
+        closeBackupModal();
+        closeHelpModal();
+        if (!welcomeRequireAck) closeWelcomeModal();
+      }
+    });
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const msg = (data && data.error) ? data.error : `请求失败 (${res.status})`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function toast(msg, type = "") {
+      const wrap = document.getElementById("toastWrap");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3800);
+    }
+
+    function fmtShortTime(iso) {
+      if (!iso) return "无";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "无";
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function fmtFullTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function fmtSize(bytes) {
+      if (bytes == null) return "0 B";
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function loadStatus(checkChanges = false) {
+      appStatus = await api("/api/local/status");
+      document.getElementById("pairCodeDisplay").textContent = appStatus.pairCode || "------";
+
+      const ip = (appStatus.lanIps && appStatus.lanIps.length > 0) ? appStatus.lanIps[0] : "未检测到局域网IP";
+      document.getElementById("localInfoText").textContent = `本机：${appStatus.deviceName} · ${ip}:${appStatus.port}`;
+
+      renderPeers(appStatus.peers || []);
+
+      if (typeof appStatus.changeVersion === "number") {
+        if (checkChanges && lastChangeVersion !== null && appStatus.changeVersion !== lastChangeVersion) {
+          lastChangeVersion = appStatus.changeVersion;
+          scheduleAutoRefresh(null, true);
+        } else {
+          lastChangeVersion = appStatus.changeVersion;
+        }
+      }
+
+      if (appStatus.noticeAcknowledged === false && !noticePromptedThisSession) {
+        noticePromptedThisSession = true;
+        openWelcomeModal(true);
+      }
+    }
+
+    async function loadLocalGames() {
+      localGames = await api("/api/local/games");
+    }
+
+    function renderPeers(peers) {
+      const container = document.getElementById("peerList");
+      if (!peers || peers.length === 0) {
+        container.innerHTML = `<div class="guided-empty">暂未发现其他设备 — 请在另一台电脑（如 ROG 掌机）上也打开 GameCrossSave，或在下方手动添加对方 IP。</div>`;
+        selectedPeer = null;
+        updatePeerButtons();
+        return;
+      }
+
+      if (selectedPeer) {
+        const stillExists = peers.find(p => p.host === selectedPeer.host && p.port === selectedPeer.port);
+        if (!stillExists) selectedPeer = null;
+      }
+      if (!selectedPeer) {
+        selectedPeer = peers.find(p => p.online) || peers[0];
+      }
+
+      container.innerHTML = peers.map(p => {
+        const active = selectedPeer && selectedPeer.host === p.host && selectedPeer.port === p.port;
+        const statusCls = p.online ? "online" : "offline";
+        const label = p.deviceName || `${p.host}:${p.port}`;
+        const stateText = p.online ? "在线 · 可同步" : "离线 · 请确认对方已打开软件";
+        const removeBtn = p.isManual
+          ? `<button class="btn btn-sm" style="padding:2px 6px;" onclick="event.stopPropagation(); removeManualPeer('${escapeHtml(p.host)}:${p.port}')" title="移除此手动设备">×</button>`
+          : "";
+        return `
+          <div class="peer-tile ${active ? "active" : ""}" onclick="selectPeer('${escapeHtml(p.host)}', ${p.port}, '${escapeHtml(label)}')">
+            <div class="peer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+              <span class="peer-dot ${statusCls}"></span>
+            </div>
+            <div class="peer-info">
+              <div class="peer-name">${escapeHtml(label)}</div>
+              <div class="peer-addr num">${escapeHtml(p.host)}:${p.port}</div>
+              <div class="peer-state ${statusCls}">${stateText}</div>
+            </div>
+            ${removeBtn}
+          </div>
+        `;
+      }).join("");
+
+      updatePeerButtons();
+    }
+
+    function updatePeerButtons() {
+      const hasPeer = !!selectedPeer;
+      document.getElementById("btnImportGames").disabled = !hasPeer;
+      document.getElementById("btnSyncCovers").disabled = !hasPeer;
+      document.getElementById("btnSyncAll").disabled = !hasPeer;
+    }
+
+    async function selectPeer(host, port, name) {
+      selectedPeer = { host, port, deviceName: name };
+      renderPeers(appStatus.peers || []);
+      await loadCompare();
+    }
+
+    async function loadCompare() {
+      const clockBanner = document.getElementById("clockWarnBanner");
+      const errBanner = document.getElementById("peerErrorBanner");
+      clockBanner.style.display = "none";
+      errBanner.style.display = "none";
+
+      if (!selectedPeer) {
+        compareData = null;
+        renderGamesWithoutPeer();
+        return;
+      }
+
+      try {
+        compareData = await api(`/api/local/compare?host=${encodeURIComponent(selectedPeer.host)}&port=${selectedPeer.port}`);
+        if (Math.abs(compareData.clockOffsetSeconds) > 30) {
+          clockBanner.textContent = `提示：本机与「${compareData.peerDeviceName}」系统时间相差约 ${Math.round(compareData.clockOffsetSeconds)} 秒，已自动校准时间差。`;
+          clockBanner.style.display = "block";
+        }
+        renderCompareItems();
+      } catch (ex) {
+        compareData = null;
+        errBanner.textContent = `连接「${selectedPeer.deviceName}」失败：${ex.message}`;
+        errBanner.style.display = "block";
+        renderGamesWithoutPeer();
+      }
+    }
+
+    function renderCoverThumb(gameId, gameName, coverHash, clickable) {
+      const firstChar = escapeHtml((gameName || "?").trim().charAt(0).toUpperCase() || "G");
+      const cls = clickable ? "game-cover clickable" : "game-cover";
+      const clickAttr = clickable ? `onclick="quickPickCover('${escapeHtml(gameId)}')"` : "";
+      const titleAttr = clickable ? `title="点击选择或更换本地封面"` : "";
+      const overlayText = coverHash ? "换图" : "设封面";
+      const inner = coverHash
+        ? `<img src="/api/local/games/${encodeURIComponent(gameId)}/cover?v=${encodeURIComponent(coverHash)}" alt="${escapeHtml(gameName)}" />`
+        : `<div class="cover-placeholder">${firstChar}</div>`;
+      const overlay = clickable ? `<div class="cover-overlay">${overlayText}</div>` : "";
+      return `<div class="${cls}" ${clickAttr} ${titleAttr}>${inner}${overlay}</div>`;
+    }
+
+    function renderGamesWithoutPeer() {
+      document.getElementById("gamesTitle").textContent = "游戏存档同步";
+      document.getElementById("compareSummary").textContent = localGames.length
+        ? `已配置 ${localGames.length} 款 · 连接局域网设备后自动对比两端新旧进度`
+        : "连接局域网设备后自动对比两端新旧进度";
+
+      const list = document.getElementById("gameList");
+      if (!localGames || localGames.length === 0) {
+        list.innerHTML = `<div class="guided-empty">还没有添加游戏 — 点击右上角「+ 添加游戏」选择存档文件夹，或连接另一台电脑后点「从对方导入游戏配置」。</div>`;
+        return;
+      }
+
+      list.innerHTML = localGames.map(({ game, snapshot }) => `
+        <div class="game-row">
+          <div class="game-main">
+            ${renderCoverThumb(game.id, game.name, game.coverHash, true)}
+            <div class="game-info">
+              <div class="game-head">
+                <span class="game-title">${escapeHtml(game.name)}</span>
+                <span class="badge badge-muted">${game.mode === "file" ? "单文件" : "文件夹"}</span>
+              </div>
+              <div class="game-reason">未连接对比设备，仅显示本机存档状态</div>
+              <div class="game-meta" title="${escapeHtml(game.path)}">本机路径：${escapeHtml(game.path)}</div>
+            </div>
+          </div>
+          ${snapHtml("本机存档", snapshot)}
+          <div class="snap-box">
+            <div class="snap-title">对方存档</div>
+            <div class="snap-empty">待连接设备后对比</div>
+          </div>
+          <div class="row-actions">
+            <button class="btn btn-sm" onclick="openSaveFolder('${escapeHtml(game.id)}')" title="在资源管理器中打开本机存档文件夹">打开目录</button>
+            <button class="btn btn-sm" onclick="openBackupModal('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">备份管理</button>
+            <button class="btn btn-sm" onclick="openGameModal('${escapeHtml(game.id)}')">编辑</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteGame('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">删除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function statusBadge(status) {
+      switch (status) {
+        case "synced": return `<span class="badge badge-synced">已一致</span>`;
+        case "local_newer": return `<span class="badge badge-local_newer">本机较新 →</span>`;
+        case "remote_newer": return `<span class="badge badge-remote_newer">← 对方较新</span>`;
+        case "conflict": return `<span class="badge badge-conflict">冲突（需手动选择）</span>`;
+        case "remote_only_config": return `<span class="badge badge-muted">仅对方已配置</span>`;
+        case "local_only_config": return `<span class="badge badge-muted">仅本机已配置</span>`;
+        default: return `<span class="badge badge-muted">暂无存档</span>`;
+      }
+    }
+
+    function snapHtml(title, snap) {
+      if (!snap) {
+        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty">尚未配置此游戏</div></div>`;
+      }
+      if (snap.error) {
+        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty" style="color:var(--red-text);">${escapeHtml(snap.error)}</div></div>`;
+      }
+      if (!snap.exists || snap.fileCount === 0) {
+        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty">目录暂无存档文件</div></div>`;
+      }
+      return `
+        <div class="snap-box">
+          <div class="snap-title">
+            <span>${escapeHtml(title)}</span>
+            <span class="num">${snap.fileCount} 个文件 · ${fmtSize(snap.totalBytes)}</span>
+          </div>
+          <div class="snap-detail num" title="${escapeHtml(fmtFullTime(snap.latestWriteUtc))}">最新修改：${fmtShortTime(snap.latestWriteUtc)}</div>
+        </div>
+      `;
+    }
+
+    function renderCompareItems() {
+      const items = compareData.items || [];
+      document.getElementById("gamesTitle").textContent = `存档对比（本机 ↔ ${compareData.peerDeviceName}）`;
+      document.getElementById("compareSummary").textContent = `共 ${items.length} 款 · 延迟 ${compareData.roundTripMs} ms · 覆盖前均会自动备份`;
+
+      const list = document.getElementById("gameList");
+      if (items.length === 0) {
+        list.innerHTML = `<div class="guided-empty">还没有添加游戏 — 点击右上角「+ 添加游戏」选择存档文件夹，或连接另一台电脑后点「从对方导入游戏配置」。</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const syncActions = [];
+        const utilActions = [];
+        const safeName = escapeHtml(item.gameName);
+
+        if (item.status === "remote_only_config") {
+          syncActions.push(`<button class="btn btn-primary btn-sm" onclick="importGamesFromPeer()">导入到本机</button>`);
+        } else if (item.status !== "local_only_config") {
+          if (item.status === "local_newer") {
+            syncActions.push(`<button class="btn btn-primary btn-sm" onclick="pushGame('${safeName}')">推送到对方 →</button>`);
+            syncActions.push(`<button class="btn btn-sm" onclick="pullGame('${safeName}')">用对方覆盖本机</button>`);
+          } else if (item.status === "remote_newer") {
+            syncActions.push(`<button class="btn btn-green btn-sm" onclick="pullGame('${safeName}')">← 拉取到本机</button>`);
+            syncActions.push(`<button class="btn btn-sm" onclick="pushGame('${safeName}')">用本机覆盖对方</button>`);
+          } else if (item.status === "conflict") {
+            syncActions.push(`<button class="btn btn-amber btn-sm" onclick="pushGame('${safeName}', true)">以本机为准推送 →</button>`);
+            syncActions.push(`<button class="btn btn-amber btn-sm" onclick="pullGame('${safeName}', true)">← 以对方为准拉取</button>`);
+          } else if (item.status === "synced") {
+            syncActions.push(`<button class="btn btn-sm" onclick="pushGame('${safeName}')">重新推送</button>`);
+          }
+        }
+
+        if (item.localGameId) {
+          utilActions.push(`<button class="btn btn-sm" onclick="openSaveFolder('${escapeHtml(item.localGameId)}')" title="在资源管理器中打开本机存档文件夹">打开目录</button>`);
+          utilActions.push(`<button class="btn btn-sm" onclick="openBackupModal('${escapeHtml(item.localGameId)}', '${safeName}')">备份管理</button>`);
+          utilActions.push(`<button class="btn btn-sm" onclick="openGameModal('${escapeHtml(item.localGameId)}')">编辑</button>`);
+          utilActions.push(`<button class="btn btn-danger btn-sm" onclick="deleteGame('${escapeHtml(item.localGameId)}', '${safeName}')">删除</button>`);
+        }
+
+        const divider = (syncActions.length > 0 && utilActions.length > 0) ? `<span class="divider-v"></span>` : "";
+        const reasonCls = item.status === "conflict" ? "game-reason conflict" : "game-reason";
+        const coverThumb = item.localGameId
+          ? renderCoverThumb(item.localGameId, item.gameName, item.localCoverHash, true)
+          : renderCoverThumb("", item.gameName, "", false);
+
+        return `
+          <div class="game-row st-${escapeHtml(item.status)}">
+            <div class="game-main">
+              ${coverThumb}
+              <div class="game-info">
+                <div class="game-head">
+                  <span class="game-title">${safeName}</span>
+                  ${statusBadge(item.status)}
+                </div>
+                <div class="${reasonCls}">${escapeHtml(item.reason)}</div>
+                ${item.localPath ? `<div class="game-meta" title="${escapeHtml(item.localPath)}">本机路径：${escapeHtml(item.localPath)}</div>` : ""}
+                ${item.lastSyncedAtUtc ? `<div class="game-meta num">上次同步：${fmtFullTime(item.lastSyncedAtUtc)}</div>` : ""}
+              </div>
+            </div>
+            ${snapHtml("本机存档", item.localSnapshot)}
+            ${snapHtml(`对方存档 (${compareData.peerDeviceName})`, item.remoteSnapshot)}
+            <div class="row-actions">${syncActions.join("")}${divider}${utilActions.join("")}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openSettingsModal() {
+      if (appStatus) {
+        document.getElementById("settingDeviceName").value = appStatus.deviceName || "";
+        document.getElementById("settingPairCode").value = appStatus.pairCode || "";
+        document.getElementById("settingMaxBackups").value = appStatus.maxBackupsPerGame || 30;
+      }
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    function openHelpModal() {
+      document.getElementById("helpModal").classList.add("open");
+    }
+
+    function closeHelpModal() {
+      document.getElementById("helpModal").classList.remove("open");
+    }
+
+    function openWelcomeModal(requireAck = false) {
+      welcomeRequireAck = !!requireAck;
+      document.getElementById("welcomeModal").classList.add("open");
+    }
+
+    function closeWelcomeModal() {
+      document.getElementById("welcomeModal").classList.remove("open");
+      welcomeRequireAck = false;
+    }
+
+    function onWelcomeBackdropClick(e) {
+      if (e.target === e.currentTarget && !welcomeRequireAck) {
+        closeWelcomeModal();
+      }
+    }
+
+    async function acknowledgeWelcomeModal() {
+      try {
+        if (appStatus && appStatus.noticeAcknowledged === false) {
+          await api("/api/local/ack-notice", { method: "POST" });
+          appStatus.noticeAcknowledged = true;
+        }
+      } catch {
+      }
+      closeWelcomeModal();
+    }
+
+    async function openAuthorPage() {
+      try {
+        await api("/api/local/open-author", { method: "POST" });
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function saveSettings() {
+      try {
+        await api("/api/local/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deviceName: document.getElementById("settingDeviceName").value.trim(),
+            pairCode: document.getElementById("settingPairCode").value.trim(),
+            maxBackupsPerGame: parseInt(document.getElementById("settingMaxBackups").value, 10) || 30
+          })
+        });
+        closeSettingsModal();
+        toast("设置已保存", "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function addManualPeer() {
+      const val = document.getElementById("manualPeerInput").value.trim();
+      if (!val) return;
+      try {
+        await api("/api/local/peers/manual", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hostPort: val })
+        });
+        document.getElementById("manualPeerInput").value = "";
+        toast("已添加设备", "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function removeManualPeer(hostPort) {
+      try {
+        await api(`/api/local/peers/manual?hostPort=${encodeURIComponent(hostPort)}`, { method: "DELETE" });
+        toast("已移除手动设备");
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function importGamesFromPeer() {
+      if (!selectedPeer) return;
+      try {
+        const res = await api("/api/local/import-games", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port })
+        });
+        toast(res.importedCount > 0 ? `成功导入 ${res.importedCount} 款游戏配置` : "没有可导入的新游戏（本机均已配置）", "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function syncCovers() {
+      if (!selectedPeer) return;
+      try {
+        const res = await api("/api/local/sync/covers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port })
+        });
+        const msg = `封面同步完成：推送 ${res.pushedCount}，拉取 ${res.pulledCount}，一致 ${res.skippedCount}，失败 ${res.failedCount}`;
+        toast(msg, res.failedCount > 0 ? "warn" : "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(`封面同步失败：${ex.message}`, "error");
+      }
+    }
+
+    async function openSaveFolder(gameId) {
+      try {
+        await api(`/api/local/games/${encodeURIComponent(gameId)}/open-save-folder`, { method: "POST" });
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function quickPickCover(gameId) {
+      try {
+        const picked = await api("/api/local/pick-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        if (picked.cancelled) return;
+        await api(`/api/local/games/${encodeURIComponent(gameId)}/cover-from-path`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filePath: picked.path })
+        });
+        toast("封面已更新（可点「一键同步封面」同步到另一台设备）", "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(`设置封面失败：${ex.message}`, "error");
+      }
+    }
+
+    async function pushGame(gameName, isConflict = false) {
+      if (!selectedPeer) return;
+      if (isConflict && !confirm(`确定要用【本机】的「${gameName}」覆盖对方吗？（覆盖前会自动备份）`)) {
+        return;
+      }
+      try {
+        const res = await api("/api/local/sync/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port, gameName })
+        });
+        toast(`${gameName}：${res.message}`, "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(`推送失败：${ex.message}`, "error");
+      }
+    }
+
+    async function pullGame(gameName, isConflict = false) {
+      if (!selectedPeer) return;
+      if (isConflict && !confirm(`确定要用【对方】的「${gameName}」覆盖本机吗？（覆盖前会自动备份）`)) {
+        return;
+      }
+      try {
+        const res = await api("/api/local/sync/pull", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port, gameName })
+        });
+        toast(`${gameName}：${res.message}`, "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(`拉取失败：${ex.message}`, "error");
+      }
+    }
+
+    async function syncAll() {
+      if (!selectedPeer) return;
+      try {
+        const res = await api("/api/local/sync/all", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port })
+        });
+        const msg = `同步完成：推送 ${res.pushedCount}，拉取 ${res.pulledCount}，跳过冲突 ${res.skippedConflictCount}，失败 ${res.failedCount}`;
+        toast(msg, res.failedCount > 0 ? "warn" : "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(`一键同步失败：${ex.message}`, "error");
+      }
+    }
+
+    function resetPendingCover() {
+      pendingCoverPath = null;
+      pendingCoverBlob = null;
+      pendingCoverCleared = false;
+      if (pendingPreviewObjectUrl) {
+        URL.revokeObjectURL(pendingPreviewObjectUrl);
+        pendingPreviewObjectUrl = null;
+      }
+    }
+
+    function setModalCoverPreview(srcUrl, fallbackText = "暂无封面") {
+      const box = document.getElementById("modalCoverPreview");
+      if (srcUrl) {
+        box.innerHTML = `<img src="${escapeHtml(srcUrl)}" alt="封面预览" />`;
+      } else {
+        box.textContent = fallbackText;
+      }
+    }
+
+    function openGameModal(gameId = null) {
+      resetPendingCover();
+      document.getElementById("editGameId").value = gameId || "";
+      if (gameId) {
+        const found = localGames.find(x => x.game.id === gameId);
+        if (!found) return;
+        const g = found.game;
+        document.getElementById("gameModalTitle").textContent = "编辑游戏";
+        document.getElementById("gameName").value = g.name;
+        document.getElementById("gameMode").value = g.mode || "folder";
+        document.getElementById("gamePath").value = g.path;
+        document.getElementById("gameExcludes").value = (g.excludePatterns || []).join(", ");
+        document.getElementById("gameProcess").value = g.processName || "";
+        if (g.coverHash) {
+          setModalCoverPreview(`/api/local/games/${encodeURIComponent(g.id)}/cover?v=${encodeURIComponent(g.coverHash)}`);
+        } else {
+          setModalCoverPreview(null);
+        }
+      } else {
+        document.getElementById("gameModalTitle").textContent = "添加游戏";
+        document.getElementById("gameName").value = "";
+        document.getElementById("gameMode").value = "folder";
+        document.getElementById("gamePath").value = "";
+        document.getElementById("gameExcludes").value = "*.tmp, *.log, *.bak, Thumbs.db, desktop.ini";
+        document.getElementById("gameProcess").value = "";
+        setModalCoverPreview(null);
+      }
+      document.getElementById("gameModal").classList.add("open");
+    }
+
+    function closeGameModal() {
+      resetPendingCover();
+      document.getElementById("gameModal").classList.remove("open");
+    }
+
+    async function pickCoverImage() {
+      try {
+        const res = await api("/api/local/pick-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        if (!res.cancelled) {
+          resetPendingCover();
+          pendingCoverPath = res.path;
+          const fileName = res.path.split(/[\\/]/).pop() || "已选图片";
+          setModalCoverPreview(null, `已选：${fileName}`);
+        }
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    function clearModalCover() {
+      resetPendingCover();
+      pendingCoverCleared = true;
+      setModalCoverPreview(null, "暂无封面");
+    }
+
+    document.addEventListener("paste", e => {
+      const modal = document.getElementById("gameModal");
+      if (!modal || !modal.classList.contains("open")) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith("image/")) {
+          const blob = item.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            resetPendingCover();
+            pendingCoverBlob = blob;
+            pendingPreviewObjectUrl = URL.createObjectURL(blob);
+            setModalCoverPreview(pendingPreviewObjectUrl);
+            toast("已从剪贴板读取封面，点「保存」后生效");
+            return;
+          }
+        }
+      }
+    });
+
+    async function browsePath() {
+      const mode = document.getElementById("gameMode").value;
+      const endpoint = mode === "file" ? "/api/local/pick-file" : "/api/local/pick-folder";
+      const initialPath = document.getElementById("gamePath").value.trim();
+      try {
+        const res = await api(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initialPath })
+        });
+        if (!res.cancelled) {
+          const usePortable = document.getElementById("usePortablePath").checked;
+          document.getElementById("gamePath").value = usePortable ? res.portablePath : res.path;
+        }
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function saveGame() {
+      const id = document.getElementById("editGameId").value;
+      const payload = {
+        name: document.getElementById("gameName").value.trim(),
+        mode: document.getElementById("gameMode").value,
+        path: document.getElementById("gamePath").value.trim(),
+        excludePatterns: document.getElementById("gameExcludes").value.split(",").map(s => s.trim()).filter(Boolean),
+        processName: document.getElementById("gameProcess").value.trim()
+      };
+      try {
+        let savedId = id;
+        if (id) {
+          await api(`/api/local/games/${encodeURIComponent(id)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        } else {
+          const created = await api("/api/local/games", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          savedId = created.game.id;
+        }
+
+        if (savedId) {
+          if (pendingCoverPath) {
+            await api(`/api/local/games/${encodeURIComponent(savedId)}/cover-from-path`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filePath: pendingCoverPath })
+            });
+          } else if (pendingCoverBlob) {
+            await api(`/api/local/games/${encodeURIComponent(savedId)}/cover`, {
+              method: "POST",
+              headers: { "Content-Type": pendingCoverBlob.type || "image/png" },
+              body: pendingCoverBlob
+            });
+          } else if (pendingCoverCleared && id) {
+            await api(`/api/local/games/${encodeURIComponent(savedId)}/cover`, { method: "DELETE" });
+          }
+        }
+
+        toast(id ? "游戏配置已更新" : "游戏已添加", "success");
+        closeGameModal();
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function deleteGame(id, name) {
+      if (!confirm(`确定从列表移除「${name}」吗？（不会删除硬盘存档和历史备份）`)) {
+        return;
+      }
+      try {
+        await api(`/api/local/games/${encodeURIComponent(id)}`, { method: "DELETE" });
+        toast(`已移除「${name}」`);
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function openBackupModal(gameId, gameName) {
+      currentBackupGameId = gameId;
+      document.getElementById("backupModalTitle").textContent = `备份管理 · ${gameName}`;
+      document.getElementById("backupModal").classList.add("open");
+      await loadBackupList();
+    }
+
+    function closeBackupModal() {
+      document.getElementById("backupModal").classList.remove("open");
+      currentBackupGameId = null;
+    }
+
+    function translateReason(reason) {
+      const map = {
+        pre_pull: "拉取覆盖前自动备份",
+        pre_receive: "接收覆盖前自动备份",
+        pre_restore: "还原前自动备份",
+        manual: "手动备份"
+      };
+      return map[reason] || reason;
+    }
+
+    async function loadBackupList() {
+      const el = document.getElementById("backupList");
+      el.innerHTML = "加载中...";
+      try {
+        const items = await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}`);
+        if (!items || items.length === 0) {
+          el.innerHTML = `<div class="guided-empty">暂无历史备份。每次被同步覆盖前都会自动创建备份。</div>`;
+          return;
+        }
+        el.innerHTML = items.map(b => `
+          <div class="backup-item">
+            <div>
+              <div style="font-weight:600; color:var(--text-strong);" class="num">${fmtFullTime(b.createdAtUtc)} · ${escapeHtml(translateReason(b.reason))}</div>
+              <div class="num" style="font-size:12px; color:var(--muted);">${escapeHtml(b.fileName)} · ${b.fileCount} 个文件 · ${fmtSize(b.sizeBytes)}</div>
+            </div>
+            <button class="btn btn-amber btn-sm" onclick="restoreBackup('${escapeHtml(b.fileName)}')">还原此备份</button>
+          </div>
+        `).join("");
+      } catch (ex) {
+        el.innerHTML = `<div style="color:var(--red-text); font-size:12.5px;">${escapeHtml(ex.message)}</div>`;
+      }
+    }
+
+    async function createManualBackup() {
+      if (!currentBackupGameId) return;
+      try {
+        await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}/create`, { method: "POST" });
+        toast("已创建手动备份", "success");
+        await loadBackupList();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function openBackupFolder() {
+      if (!currentBackupGameId) return;
+      try {
+        await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}/open-folder`, { method: "POST" });
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function restoreBackup(fileName) {
+      if (!currentBackupGameId) return;
+      if (!confirm(`确定要还原备份「${fileName}」吗？（还原前会自动备份当前存档）`)) {
+        return;
+      }
+      try {
+        await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}/restore`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName })
+        });
+        toast("存档已成功还原", "success");
+        await loadBackupList();
+        await refreshAll();
+      } catch (ex) {
+        toast(`还原失败：${ex.message}`, "error");
+      }
+    }
+
+    async function refreshAll(showToast = false) {
+      try {
+        await Promise.all([loadStatus(), loadLocalGames()]);
+        await loadCompare();
+        if (showToast) toast("已刷新设备与存档状态");
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    function scheduleAutoRefresh(reason, silent = false) {
+      if (reason) pendingRefreshReason = reason;
+      if (autoRefreshTimer) clearTimeout(autoRefreshTimer);
+      autoRefreshTimer = setTimeout(async () => {
+        autoRefreshTimer = null;
+        const r = pendingRefreshReason;
+        pendingRefreshReason = null;
+        await refreshAll(false);
+        if (!silent) {
+          if (r === "cover_updated") {
+            toast("已收到对方同步的新封面，界面已自动刷新", "success");
+          } else if (r === "save_updated") {
+            toast("已收到对方推送的存档，界面已自动刷新", "success");
+          }
+        }
+      }, 250);
+    }
+
+    function connectEventStream() {
+      try {
+        const es = new EventSource("/api/local/session");
+        es.addEventListener("refresh", e => {
+          scheduleAutoRefresh(e.data || "updated", false);
+        });
+      } catch {
+      }
+    }
+
+    initTheme();
+    connectEventStream();
+    refreshAll();
+    setInterval(() => {
+      loadStatus(true).catch(() => {});
+    }, 5000);
+  </script>
+</body>
+</html>

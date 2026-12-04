@@ -1,0 +1,14 @@
+# Build & publish outputs
+bin/
+obj/
+dist/
+.vs/
+*.user
+
+# Local runtime config & save sync data
+config.json
+sync_state.json
+backups/
+covers/
+.staging/
+*.tmp
