@@ -11,6 +11,7 @@ public sealed class AppConfig
     public string PairCode { get; set; } = "195270";
     public int MaxBackupsPerGame { get; set; } = 30;
     public bool NoticeAcknowledged { get; set; }
+    public string CustomBackupDir { get; set; } = string.Empty;
     public List<GameEntry> Games { get; set; } = [];
     public List<string> ManualPeers { get; set; } = [];
 }
@@ -18,9 +19,11 @@ public sealed class AppConfig
 public sealed class GameEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string SyncKey { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = string.Empty;
     public string Mode { get; set; } = "folder"; // "folder" or "file"
     public string Path { get; set; } = string.Empty;
+    public List<string> IncludePatterns { get; set; } = [];
     public List<string> ExcludePatterns { get; set; } = ["*.tmp", "*.log", "*.bak", "Thumbs.db", "desktop.ini"];
     public string ProcessName { get; set; } = string.Empty;
     public string CoverFile { get; set; } = string.Empty;
@@ -72,7 +75,8 @@ public sealed class PeerInfo
     public bool IsManual { get; set; }
     public bool Online { get; set; }
     public DateTime LastSeenUtc { get; set; }
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = RuntimeOptions.AppVersion;
+    public bool VersionCompatible { get; set; } = true;
     public string? Error { get; set; }
 }
 
@@ -82,7 +86,7 @@ public sealed class PeerBeacon
     public string DeviceId { get; set; } = string.Empty;
     public string DeviceName { get; set; } = string.Empty;
     public int Port { get; set; }
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = RuntimeOptions.AppVersion;
 }
 
 public sealed class PeerOverviewDto
@@ -90,7 +94,7 @@ public sealed class PeerOverviewDto
     public string DeviceId { get; set; } = string.Empty;
     public string DeviceName { get; set; } = string.Empty;
     public int Port { get; set; }
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = RuntimeOptions.AppVersion;
     public DateTime UtcNow { get; set; }
     public List<PeerGameDto> Games { get; set; } = [];
 }
@@ -98,9 +102,11 @@ public sealed class PeerOverviewDto
 public sealed class PeerGameDto
 {
     public string Id { get; set; } = string.Empty;
+    public string SyncKey { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Mode { get; set; } = "folder";
     public string RawPath { get; set; } = string.Empty;
+    public List<string> IncludePatterns { get; set; } = [];
     public List<string> ExcludePatterns { get; set; } = [];
     public string ProcessName { get; set; } = string.Empty;
     public SaveSnapshot Snapshot { get; set; } = new();
@@ -110,12 +116,21 @@ public sealed class PeerGameDto
 
 public sealed class CompareItem
 {
+    public string SyncKey { get; set; } = string.Empty;
     public string GameName { get; set; } = string.Empty;
+    public string? RemoteGameName { get; set; }
     public string? LocalGameId { get; set; }
     public string? LocalPath { get; set; }
     public string? LocalMode { get; set; }
     public string? RemotePath { get; set; }
     public string? RemoteMode { get; set; }
+    public bool RemotePathExistsLocally { get; set; }
+    public List<string>? RemoteIncludePatterns { get; set; }
+    public List<string>? RemoteExcludePatterns { get; set; }
+    public string? RemoteProcessName { get; set; }
+    public string? SuggestedLocalGameId { get; set; }
+    public string? SuggestedLocalGameName { get; set; }
+    public string? SuggestedMatchReason { get; set; }
     public SaveSnapshot? LocalSnapshot { get; set; }
     public SaveSnapshot? RemoteSnapshot { get; set; }
     public string Status { get; set; } = string.Empty;
@@ -124,6 +139,22 @@ public sealed class CompareItem
     public DateTime? LastSyncedAtUtc { get; set; }
     public string LocalCoverHash { get; set; } = string.Empty;
     public string RemoteCoverHash { get; set; } = string.Empty;
+}
+
+public sealed class PathMatchValidationResult
+{
+    public bool Matched { get; set; }
+    public string Level { get; set; } = "mismatch"; // "exact", "extension", "empty_ready", "remote_empty", "mismatch"
+    public string Reason { get; set; } = string.Empty;
+    public string ResolvedLocalPath { get; set; } = string.Empty;
+    public int LocalFileCount { get; set; }
+    public long LocalTotalBytes { get; set; }
+    public int RemoteFileCount { get; set; }
+    public long RemoteTotalBytes { get; set; }
+    public List<string> CommonFiles { get; set; } = [];
+    public List<string> CommonExtensions { get; set; } = [];
+    public List<string> LocalSampleFiles { get; set; } = [];
+    public List<string> RemoteSampleFiles { get; set; } = [];
 }
 
 public sealed class CompareResponse
@@ -144,6 +175,7 @@ public sealed class BackupEntry
     public string Reason { get; set; } = string.Empty;
     public long SizeBytes { get; set; }
     public int FileCount { get; set; }
+    public string Note { get; set; } = string.Empty;
 }
 
 public sealed class ArchiveManifest
@@ -154,7 +186,19 @@ public sealed class ArchiveManifest
     public DateTime CreatedAtUtc { get; set; }
     public string SourceDeviceId { get; set; } = string.Empty;
     public string SourceDeviceName { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
     public List<SaveFileEntry> Files { get; set; } = [];
+}
+
+public sealed class SyncHistoryEntry
+{
+    public DateTime TimestampUtc { get; set; }
+    public string GameName { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty; // "push", "pull", "receive", "restore", "backup"
+    public string PeerName { get; set; } = string.Empty;
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public string BackupFile { get; set; } = string.Empty;
 }
 
 public sealed class SyncActionResult
@@ -193,7 +237,11 @@ public sealed class RuntimeOptions
     public bool Headless { get; set; }
     public bool BrowserMode { get; set; }
     public bool HasCustomDataDir { get; set; }
+    public string? VersionOverride { get; set; }
 
     [JsonIgnore]
-    public const string AppVersion = "1.0.0";
+    public const string AppVersion = "1.1.0";
+
+    [JsonIgnore]
+    public string EffectiveVersion => string.IsNullOrWhiteSpace(VersionOverride) ? AppVersion : VersionOverride.Trim();
 }

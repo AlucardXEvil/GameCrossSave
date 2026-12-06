@@ -322,6 +322,7 @@
     }
 
     .peer-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .peer-dot.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
     .peer-dot.offline { background: var(--red); }
 
     .peer-info {
@@ -348,6 +349,7 @@
       margin-top: 1px;
     }
     .peer-state.online { color: var(--green-text); }
+    .peer-state.warn { color: var(--amber-text); }
     .peer-state.offline { color: var(--red-text); }
 
     .peer-toolbar {
@@ -394,12 +396,36 @@
       border-left: 3px solid var(--border-strong);
       border-radius: 9px;
       padding: 13px 15px;
-      display: grid;
-      grid-template-columns: minmax(260px, 1.45fr) minmax(170px, 1fr) minmax(185px, 1.05fr) auto;
-      gap: 12px;
-      align-items: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       background: var(--surface-2);
       transition: border-color 0.15s, background 0.15s;
+    }
+
+    .game-top {
+      display: grid;
+      grid-template-columns: minmax(260px, 1.55fr) minmax(180px, 1fr) minmax(180px, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    .game-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .row-actions-left,
+    .row-actions-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
     }
 
     .game-main {
@@ -510,8 +536,8 @@
     .game-row.st-remote_newer { border-left-color: var(--violet); }
     .game-row.st-conflict { border-left-color: var(--amber); }
 
-    @media (max-width: 900px) {
-      .game-row { grid-template-columns: 1fr; }
+    @media (max-width: 820px) {
+      .game-top { grid-template-columns: 1fr; }
     }
 
     .game-head {
@@ -557,7 +583,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 360px;
+      max-width: 100%;
     }
 
     .snap-box {
@@ -566,6 +592,8 @@
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 8px 10px;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .snap-title {
@@ -573,29 +601,21 @@
       font-weight: 600;
       color: var(--muted);
       margin-bottom: 3px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .snap-detail { color: var(--text); font-size: 12px; }
+    .snap-stats {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+      margin-bottom: 2px;
+    }
+
+    .snap-detail { color: var(--muted); font-size: 11.5px; }
     .snap-empty { color: var(--muted); font-size: 12px; }
-
-    .row-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: flex-end;
-      align-items: center;
-    }
-
-    .divider-v {
-      width: 1px;
-      height: 18px;
-      background: var(--border);
-      margin: 0 2px;
-    }
 
     /* Modals */
     .modal-backdrop {
@@ -710,6 +730,145 @@
     .help-step-desc {
       font-size: 12.5px;
       color: var(--muted);
+    }
+
+    .modal-wide { max-width: 680px; }
+    .modal-xl { max-width: 780px; }
+
+    .search-input {
+      width: 210px;
+      font-size: 12.5px !important;
+      padding: 5px 10px !important;
+    }
+
+    .pair-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .pair-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pair-tab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .val-box {
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .val-box.ok { border-color: rgba(16, 185, 129, 0.45); background: var(--green-bg); }
+    .val-box.info { border-color: rgba(59, 130, 246, 0.45); background: var(--blue-bg); }
+    .val-box.err { border-color: rgba(239, 68, 68, 0.45); background: var(--red-bg); }
+
+    .val-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text-strong);
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 9px;
+    }
+
+    @media (max-width: 600px) {
+      .sample-grid { grid-template-columns: 1fr; }
+    }
+
+    .sample-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+
+    .sample-col-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .sample-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 11.5px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .diff-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      max-height: 52vh;
+      overflow-y: auto;
+    }
+
+    .diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .diff-table th, .diff-table td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .diff-table th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .history-item {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+
+    .suggest-hint {
+      font-size: 12px;
+      color: var(--blue-text);
+      background: var(--blue-bg);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin-top: 5px;
+      display: inline-block;
     }
 
     /* Toasts */
@@ -836,6 +995,7 @@
           <span>配对码</span>
           <strong id="pairCodeDisplay">------</strong>
         </button>
+        <button class="btn btn-sm" onclick="openHistoryModal()">同步记录</button>
         <button class="btn btn-sm" onclick="openSettingsModal()">设置</button>
         <button class="btn btn-sm" onclick="openHelpModal()">使用说明</button>
         <button class="btn btn-sm" id="themeBtn" onclick="toggleTheme()" title="切换浅色或深色界面">浅色</button>
@@ -857,7 +1017,7 @@
       </div>
 
       <div class="peer-toolbar">
-        <input type="text" id="manualPeerInput" placeholder="搜不到时手动输入 IP:端口，如 192.168.1.105:19527" style="width: 310px;" />
+        <input type="text" id="manualPeerInput" placeholder="搜不到时手动输入 IP:端口，如 192.168.1.105:19527" style="width: 345px; max-width: 100%;" />
         <button class="btn btn-sm" onclick="addManualPeer()">添加设备</button>
         <button class="btn btn-sm" id="btnImportGames" onclick="importGamesFromPeer()" disabled title="把选中设备里配置好的游戏清单一键导入到本机">从对方导入游戏配置</button>
         <button class="btn btn-sm" id="btnSyncCovers" onclick="syncCovers()" disabled title="将本机新增或更新的游戏封面推送给对方，同时自动补齐本机缺失的对方封面">一键同步封面</button>
@@ -875,7 +1035,8 @@
           <h2 class="section-title" id="gamesTitle">游戏存档同步</h2>
           <div class="section-sub num" id="compareSummary">连接局域网设备后自动对比两端新旧进度</div>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <input type="text" class="search-input" id="gameSearchInput" placeholder="搜索游戏名或路径..." oninput="onGameSearchInput()" />
           <button class="btn btn-green" id="btnSyncAll" onclick="syncAll()" disabled title="自动推送或拉取单向更新，冲突项会跳过等你确认">一键同步较新存档</button>
           <button class="btn btn-primary" onclick="openGameModal()">+ 添加游戏</button>
         </div>
@@ -887,7 +1048,7 @@
     </div>
 
     <footer class="app-footer">
-      GameCrossSave v1.0.0 · 完全免费开源（MIT）· 若付费购买请立即退款 ·
+      GameCrossSave <span id="footerVersion">v1.1.0</span> · 完全免费开源（MIT）· 若付费购买请立即退款 ·
       <button class="footer-link" type="button" onclick="openAuthorPage()">作者 B 站主页</button>
       ·
       <button class="footer-link" type="button" onclick="openWelcomeModal(false)">版权与免费声明</button>
@@ -912,6 +1073,24 @@
         <label>单游戏保留备份数</label>
         <input type="number" id="settingMaxBackups" min="1" max="500" />
         <div class="field-help">每次覆盖前自动打包旧存档到 backups 目录，超出份数自动清理最早的。</div>
+      </div>
+      <div class="form-group">
+        <label>备份存放目录（选填）</label>
+        <div class="input-with-btn">
+          <input type="text" id="settingCustomBackupDir" placeholder="留空默认存放在软件同级 backups 文件夹" />
+          <button class="btn" type="button" onclick="browseBackupDir()">浏览选择</button>
+          <button class="btn" type="button" onclick="resetBackupDir()">恢复默认</button>
+        </div>
+        <div class="field-help num" id="effectiveBackupDirHint">当前备份目录：默认</div>
+      </div>
+      <div class="form-group" style="border-top:1px dashed var(--border); padding-top:12px;">
+        <label>版本与更新（仅手动点击时检查，平时不主动联网）</label>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;">
+          <span class="badge badge-muted num" id="settingCurrentVersion">v1.1.0</span>
+          <button class="btn btn-sm" type="button" id="btnCheckUpdate" onclick="checkForUpdates()">检查更新</button>
+          <button class="btn btn-sm" type="button" onclick="openReleasesPage()">打开 Releases 下载页</button>
+        </div>
+        <div class="field-help" id="updateCheckResult"></div>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="closeSettingsModal()">取消</button>
@@ -950,6 +1129,12 @@
           <input type="checkbox" id="usePortablePath" checked />
           浏览时自动转为环境变量路径（%LOCALAPPDATA% / %DOCUMENTS% 等，方便跨设备导入）
         </label>
+      </div>
+
+      <div class="form-group">
+        <label>仅同步匹配文件（白名单，选填）</label>
+        <input type="text" id="gameIncludes" placeholder="留空同步整个文件夹，如：*.sav, *.dat, save/*" />
+        <div class="field-help">适合存档与游戏本体混在同一目录的情况；填写后非匹配文件（如 EXE/资源）绝不会被读取或删除。</div>
       </div>
 
       <div class="form-group">
@@ -992,7 +1177,8 @@
       <div class="field-help" style="margin-top:0; margin-bottom:10px;">
         每次同步覆盖或还原前都会自动备份当前存档，随时可一键回滚。
       </div>
-      <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+      <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="manualBackupNote" placeholder="备份备注（选填，如：水之神殿前）" maxlength="120" style="flex:1; min-width:190px;" />
         <button class="btn btn-primary btn-sm" onclick="createManualBackup()">立即手动备份</button>
         <button class="btn btn-sm" onclick="openBackupFolder()">打开备份文件夹</button>
       </div>
@@ -1012,16 +1198,135 @@
         <div class="help-step-desc">在台式机和 ROG 掌机上同时打开 GameCrossSave，确保右上角「配对码」一致。初次运行若弹出 Windows 防火墙请允许“专用网络”访问。</div>
       </div>
       <div class="help-step">
-        <div class="help-step-title">2. 配置游戏并匹配</div>
-        <div class="help-step-desc">在一台电脑点「+ 添加游戏」选好存档目录，另一台电脑选中设备后点「从对方导入游戏配置」（若两台机器盘符不同，点「编辑」改成对应路径即可）。</div>
+        <div class="help-step-title">2. 配置游戏并匹配（支持不同名称合并与路径校验）</div>
+        <div class="help-step-desc">在一台电脑点「+ 添加游戏」选好存档目录，另一台电脑选中设备后点「从对方导入游戏配置」或卡片上的「配对 / 合并到本机」（即使两边离线先添加且名字不同，也可校验文件名后安全合并）。</div>
       </div>
       <div class="help-step">
         <div class="help-step-title">3. 安全同步与自动备份</div>
-        <div class="help-step-desc">点击「一键同步较新存档」即可自动完成单向同步；若两边都改过会标记「冲突」并跳过，由你手动选以哪边为准。所有覆盖前都会自动打压缩备份，可随时在「备份管理」还原。</div>
+        <div class="help-step-desc">点击「一键同步较新存档」即可自动完成单向同步；若两边都改过会标记「冲突」，可点「看差异」逐文件对比后再选保留哪边。所有覆盖前都会自动打压缩备份，可随时在「备份管理」还原。</div>
       </div>
       <div class="field-help">随用随开：关闭软件窗口后后台服务会立即彻底退出，不常驻托盘。</div>
       <div class="modal-footer">
         <button class="btn btn-primary" onclick="closeHelpModal()">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- File Diff Modal -->
+  <div class="modal-backdrop" id="diffModal" onclick="onBackdropClick(event, closeDiffModal)">
+    <div class="modal modal-xl">
+      <h2 id="diffModalTitle">文件差异对比</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <div class="num" style="font-size:12.5px; color:var(--muted);" id="diffModalSummary"></div>
+        <label class="check-row" style="margin-top:0;">
+          <input type="checkbox" id="diffOnlyChanged" onchange="renderDiffTable()" />
+          仅看有差异 / 单边新增文件
+        </label>
+      </div>
+      <div class="diff-table-wrap">
+        <table class="diff-table">
+          <thead>
+            <tr>
+              <th>相对路径 / 文件名</th>
+              <th>状态</th>
+              <th>本机（大小 · 修改时间）</th>
+              <th>对方（大小 · 修改时间）</th>
+            </tr>
+          </thead>
+          <tbody id="diffTableBody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeDiffModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sync History Modal -->
+  <div class="modal-backdrop" id="historyModal" onclick="onBackdropClick(event, closeHistoryModal)">
+    <div class="modal modal-wide">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0;">同步与备份记录（最近 50 条）</h2>
+        <div style="display:flex; gap:7px;">
+          <button class="btn btn-sm" onclick="loadHistoryList()">刷新</button>
+          <button class="btn btn-danger btn-sm" onclick="clearHistory()">清空记录</button>
+        </div>
+      </div>
+      <div id="historyList">加载中...</div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeHistoryModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guided Pair / Merge Modal -->
+  <div class="modal-backdrop" id="pairModal" onclick="onBackdropClick(event, closePairModal)">
+    <div class="modal modal-wide">
+      <h2 id="pairModalTitle">配对 / 合并游戏到本机</h2>
+      <div class="help-step" id="pairRemoteSummary" style="margin-bottom:12px;"></div>
+
+      <div class="pair-tabs" id="pairTabsBar">
+        <button type="button" class="pair-tab active" id="pairTabCreate" onclick="switchPairTab('create')">在本机新建并选路径</button>
+        <button type="button" class="pair-tab" id="pairTabMerge" onclick="switchPairTab('merge')">合并到本机已有游戏</button>
+      </div>
+
+      <div id="pairCreatePane">
+        <div id="pairPathHint" class="banner warn" style="display:none; margin-bottom:10px;"></div>
+        <div class="form-group">
+          <label>本机显示游戏名称</label>
+          <input type="text" id="pairLocalName" placeholder="可与对方相同，也可按本机习惯起名" />
+          <div class="field-help">配对成功后底层通过唯一标识绑定，即使两边游戏名称不同也能正常同步。</div>
+        </div>
+        <div class="form-group">
+          <label>存档类型（需与对方一致）</label>
+          <select id="pairMode" disabled>
+            <option value="folder">文件夹</option>
+            <option value="file">单文件</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>选择本机对应的存档路径</label>
+          <div class="input-with-btn">
+            <input type="text" id="pairLocalPath" placeholder="点击右侧浏览选择，或粘贴本机路径" oninput="invalidatePairCheck()" />
+            <button class="btn" id="pairBrowseBtn" type="button" onclick="browsePairPath()">浏览选择</button>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="pairUsePortablePath" checked />
+            浏览时自动转为环境变量路径（%LOCALAPPDATA% / %DOCUMENTS% 等）
+          </label>
+        </div>
+        <div class="form-group">
+          <label>仅同步匹配文件（白名单，选填）</label>
+          <input type="text" id="pairIncludes" placeholder="留空同步整个目录，如：*.sav, *.dat" oninput="invalidatePairCheck()" />
+        </div>
+        <div class="form-group">
+          <label>排除文件规则</label>
+          <input type="text" id="pairExcludes" placeholder="*.tmp, *.log, *.bak, Thumbs.db, desktop.ini" oninput="invalidatePairCheck()" />
+        </div>
+        <div class="form-group">
+          <label>游戏进程名（选填）</label>
+          <input type="text" id="pairProcess" placeholder="如 game.exe，可留空" />
+        </div>
+      </div>
+
+      <div id="pairMergePane" style="display:none;">
+        <div class="form-group">
+          <label>选择本机已配置的游戏进行合并</label>
+          <select id="pairMergeSelect" onchange="validatePair()"></select>
+          <div class="field-help">适用于“两台电脑离线各自添加了同名或不同名游戏”的情况。合并后各自保留显示名称，底层绑定为同一款游戏。</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button class="btn btn-sm" type="button" onclick="validatePair()">立即检查匹配</button>
+        <span class="field-help" style="margin-top:0;">需检查通过后才允许保存，防止误选目录覆盖存档。</span>
+      </div>
+
+      <div id="pairValidationBox" style="display:none;"></div>
+
+      <div class="modal-footer">
+        <button class="btn" type="button" onclick="closePairModal()">取消</button>
+        <button class="btn btn-primary" type="button" id="pairConfirmBtn" onclick="applyPair()" disabled>确认配对并保存</button>
       </div>
     </div>
   </div>
@@ -1076,6 +1381,12 @@
     let pendingRefreshReason = null;
     let noticePromptedThisSession = false;
     let welcomeRequireAck = false;
+    let gameSearchQuery = "";
+    let currentDiffItem = null;
+    let currentPairItem = null;
+    let currentPairMode = "pair"; // "pair" or "setpath"
+    let currentPairTab = "create";
+    let lastPairValidation = null;
 
     function initTheme() {
       const saved = localStorage.getItem("gcs_theme") || "dark";
@@ -1105,6 +1416,9 @@
         closeGameModal();
         closeBackupModal();
         closeHelpModal();
+        closeDiffModal();
+        closeHistoryModal();
+        closePairModal();
         if (!welcomeRequireAck) closeWelcomeModal();
       }
     });
@@ -1166,7 +1480,10 @@
       document.getElementById("pairCodeDisplay").textContent = appStatus.pairCode || "------";
 
       const ip = (appStatus.lanIps && appStatus.lanIps.length > 0) ? appStatus.lanIps[0] : "未检测到局域网IP";
-      document.getElementById("localInfoText").textContent = `本机：${appStatus.deviceName} · ${ip}:${appStatus.port}`;
+      const ver = appStatus.appVersion ? `v${appStatus.appVersion}` : "";
+      document.getElementById("localInfoText").textContent = `本机：${appStatus.deviceName} · ${ip}:${appStatus.port}${ver ? " · " + ver : ""}`;
+      const fv = document.getElementById("footerVersion");
+      if (fv && ver) fv.textContent = ver;
 
       renderPeers(appStatus.peers || []);
 
@@ -1200,22 +1517,27 @@
 
       if (selectedPeer) {
         const stillExists = peers.find(p => p.host === selectedPeer.host && p.port === selectedPeer.port);
-        if (!stillExists) selectedPeer = null;
+        selectedPeer = stillExists || null;
       }
       if (!selectedPeer) {
-        selectedPeer = peers.find(p => p.online) || peers[0];
+        selectedPeer = peers.find(p => p.online && p.versionCompatible !== false) || peers.find(p => p.online) || peers[0];
       }
 
+      const localVer = appStatus?.appVersion || "1.1.0";
       container.innerHTML = peers.map(p => {
         const active = selectedPeer && selectedPeer.host === p.host && selectedPeer.port === p.port;
-        const statusCls = p.online ? "online" : "offline";
+        const mismatch = p.online && p.versionCompatible === false;
+        const statusCls = !p.online ? "offline" : (mismatch ? "warn" : "online");
         const label = p.deviceName || `${p.host}:${p.port}`;
-        const stateText = p.online ? "在线 · 可同步" : "离线 · 请确认对方已打开软件";
+        const peerVer = p.appVersion || "?";
+        const stateText = !p.online
+          ? "离线 · 请确认对方已打开软件"
+          : (mismatch ? `版本不一致（对方 v${peerVer} ≠ 本机 v${localVer}）` : "在线 · 可同步");
         const removeBtn = p.isManual
           ? `<button class="btn btn-sm" style="padding:2px 6px;" onclick="event.stopPropagation(); removeManualPeer('${escapeHtml(p.host)}:${p.port}')" title="移除此手动设备">×</button>`
           : "";
         return `
-          <div class="peer-tile ${active ? "active" : ""}" onclick="selectPeer('${escapeHtml(p.host)}', ${p.port}, '${escapeHtml(label)}')">
+          <div class="peer-tile ${active ? "active" : ""}" onclick="selectPeer('${escapeHtml(p.host)}', ${p.port})">
             <div class="peer-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="3" width="20" height="14" rx="2"/>
@@ -1226,8 +1548,8 @@
             </div>
             <div class="peer-info">
               <div class="peer-name">${escapeHtml(label)}</div>
-              <div class="peer-addr num">${escapeHtml(p.host)}:${p.port}</div>
-              <div class="peer-state ${statusCls}">${stateText}</div>
+              <div class="peer-addr num">${escapeHtml(p.host)}:${p.port} · v${escapeHtml(peerVer)}</div>
+              <div class="peer-state ${statusCls}">${escapeHtml(stateText)}</div>
             </div>
             ${removeBtn}
           </div>
@@ -1238,15 +1560,16 @@
     }
 
     function updatePeerButtons() {
-      const hasPeer = !!selectedPeer;
-      document.getElementById("btnImportGames").disabled = !hasPeer;
-      document.getElementById("btnSyncCovers").disabled = !hasPeer;
-      document.getElementById("btnSyncAll").disabled = !hasPeer;
+      const canSync = !!(selectedPeer && selectedPeer.online && selectedPeer.versionCompatible !== false);
+      document.getElementById("btnImportGames").disabled = !canSync;
+      document.getElementById("btnSyncCovers").disabled = !canSync;
+      document.getElementById("btnSyncAll").disabled = !canSync;
     }
 
-    async function selectPeer(host, port, name) {
-      selectedPeer = { host, port, deviceName: name };
-      renderPeers(appStatus.peers || []);
+    async function selectPeer(host, port) {
+      const found = (appStatus?.peers || []).find(p => p.host === host && p.port === port);
+      selectedPeer = found || { host, port, deviceName: `${host}:${port}`, online: false, versionCompatible: true };
+      renderPeers(appStatus?.peers || []);
       await loadCompare();
     }
 
@@ -1258,6 +1581,15 @@
 
       if (!selectedPeer) {
         compareData = null;
+        renderGamesWithoutPeer();
+        return;
+      }
+
+      if (selectedPeer.online && selectedPeer.versionCompatible === false) {
+        compareData = null;
+        const localVer = appStatus?.appVersion || "1.1.0";
+        errBanner.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"><span>软件版本不一致（本机 v${escapeHtml(localVer)}，对方 v${escapeHtml(selectedPeer.appVersion || "?")}）：不同版本禁止传输存档与封面，请先将两台设备更新到相同版本。</span><button class="btn btn-primary btn-sm" type="button" onclick="openReleasesPage()">去 Releases 下载最新版</button></div>`;
+        errBanner.style.display = "block";
         renderGamesWithoutPeer();
         return;
       }
@@ -1290,6 +1622,29 @@
       return `<div class="${cls}" ${clickAttr} ${titleAttr}>${inner}${overlay}</div>`;
     }
 
+    function statusSortRank(item) {
+      if (item && item.localSnapshot && item.localSnapshot.error) return 0;
+      const status = typeof item === "string" ? item : item?.status;
+      switch (status) {
+        case "conflict": return 0;
+        case "local_newer":
+        case "remote_newer": return 1;
+        case "remote_only_config":
+        case "local_only_config": return 2;
+        case "synced": return 3;
+        default: return 4;
+      }
+    }
+
+    function onGameSearchInput() {
+      gameSearchQuery = document.getElementById("gameSearchInput").value || "";
+      if (compareData && selectedPeer) {
+        renderCompareItems();
+      } else {
+        renderGamesWithoutPeer();
+      }
+    }
+
     function renderGamesWithoutPeer() {
       document.getElementById("gamesTitle").textContent = "游戏存档同步";
       document.getElementById("compareSummary").textContent = localGames.length
@@ -1302,32 +1657,56 @@
         return;
       }
 
-      list.innerHTML = localGames.map(({ game, snapshot }) => `
+      const q = gameSearchQuery.trim().toLowerCase();
+      const filtered = q
+        ? localGames.filter(({ game }) =>
+            (game.name || "").toLowerCase().includes(q) ||
+            (game.path || "").toLowerCase().includes(q))
+        : localGames;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="guided-empty">没有匹配「${escapeHtml(gameSearchQuery)}」的游戏。</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(({ game, snapshot }) => {
+        const missingLocal = !snapshot || !snapshot.exists || !!snapshot.error;
+        const leftAction = missingLocal
+          ? `<button class="btn btn-amber btn-sm" onclick="quickBrowseGamePath('${escapeHtml(game.id)}')">设置本机路径</button>`
+          : "";
+        return `
         <div class="game-row">
-          <div class="game-main">
-            ${renderCoverThumb(game.id, game.name, game.coverHash, true)}
-            <div class="game-info">
-              <div class="game-head">
-                <span class="game-title">${escapeHtml(game.name)}</span>
-                <span class="badge badge-muted">${game.mode === "file" ? "单文件" : "文件夹"}</span>
+          <div class="game-top">
+            <div class="game-main">
+              ${renderCoverThumb(game.id, game.name, game.coverHash, true)}
+              <div class="game-info">
+                <div class="game-head">
+                  <span class="game-title">${escapeHtml(game.name)}</span>
+                  <span class="badge badge-muted">${game.mode === "file" ? "单文件" : "文件夹"}</span>
+                  ${(game.includePatterns && game.includePatterns.length > 0) ? `<span class="badge badge-muted" title="仅同步匹配文件">白名单</span>` : ""}
+                </div>
+                <div class="game-reason">未连接对比设备，仅显示本机存档状态</div>
+                <div class="game-meta" title="${escapeHtml(game.path)}">本机路径：${escapeHtml(game.path)}</div>
               </div>
-              <div class="game-reason">未连接对比设备，仅显示本机存档状态</div>
-              <div class="game-meta" title="${escapeHtml(game.path)}">本机路径：${escapeHtml(game.path)}</div>
+            </div>
+            ${snapHtml("本机存档", snapshot, true)}
+            <div class="snap-box">
+              <div class="snap-title">对方存档</div>
+              <div class="snap-empty">待连接设备后对比</div>
             </div>
           </div>
-          ${snapHtml("本机存档", snapshot)}
-          <div class="snap-box">
-            <div class="snap-title">对方存档</div>
-            <div class="snap-empty">待连接设备后对比</div>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-sm" onclick="openSaveFolder('${escapeHtml(game.id)}')" title="在资源管理器中打开本机存档文件夹">打开目录</button>
-            <button class="btn btn-sm" onclick="openBackupModal('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">备份管理</button>
-            <button class="btn btn-sm" onclick="openGameModal('${escapeHtml(game.id)}')">编辑</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteGame('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">删除</button>
+          <div class="game-bottom">
+            <div class="row-actions-left">${leftAction}</div>
+            <div class="row-actions-right">
+              <button class="btn btn-sm" onclick="openSaveFolder('${escapeHtml(game.id)}')" title="在资源管理器中打开本机存档文件夹">打开目录</button>
+              <button class="btn btn-sm" onclick="openBackupModal('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">备份管理</button>
+              <button class="btn btn-sm" onclick="openGameModal('${escapeHtml(game.id)}')">编辑</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteGame('${escapeHtml(game.id)}', '${escapeHtml(game.name)}')">删除</button>
+            </div>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     function statusBadge(status) {
@@ -1342,22 +1721,24 @@
       }
     }
 
-    function snapHtml(title, snap) {
+    function snapHtml(title, snap, isLocal = false) {
+      const safeTitle = escapeHtml(title);
       if (!snap) {
-        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty">尚未配置此游戏</div></div>`;
+        return `<div class="snap-box"><div class="snap-title" title="${safeTitle}">${safeTitle}</div><div class="snap-empty">尚未配置此游戏</div></div>`;
       }
       if (snap.error) {
-        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty" style="color:var(--red-text);">${escapeHtml(snap.error)}</div></div>`;
+        return `<div class="snap-box"><div class="snap-title" title="${safeTitle}">${safeTitle}</div><div class="snap-empty" style="color:var(--red-text);">${escapeHtml(snap.error)}</div></div>`;
       }
       if (!snap.exists || snap.fileCount === 0) {
-        return `<div class="snap-box"><div class="snap-title">${escapeHtml(title)}</div><div class="snap-empty">目录暂无存档文件</div></div>`;
+        const msg = isLocal && !snap.exists
+          ? "本机尚无此目录（位置不同请点「设置本机路径」）"
+          : "目录暂无存档文件";
+        return `<div class="snap-box"><div class="snap-title" title="${safeTitle}">${safeTitle}</div><div class="snap-empty">${msg}</div></div>`;
       }
       return `
         <div class="snap-box">
-          <div class="snap-title">
-            <span>${escapeHtml(title)}</span>
-            <span class="num">${snap.fileCount} 个文件 · ${fmtSize(snap.totalBytes)}</span>
-          </div>
+          <div class="snap-title" title="${safeTitle}">${safeTitle}</div>
+          <div class="snap-stats num">${snap.fileCount} 个文件 · ${fmtSize(snap.totalBytes)}</div>
           <div class="snap-detail num" title="${escapeHtml(fmtFullTime(snap.latestWriteUtc))}">最新修改：${fmtShortTime(snap.latestWriteUtc)}</div>
         </div>
       `;
@@ -1374,14 +1755,47 @@
         return;
       }
 
-      list.innerHTML = items.map(item => {
+      const q = gameSearchQuery.trim().toLowerCase();
+      const enriched = items.map((item, origIdx) => ({ item, origIdx }));
+      const filtered = q
+        ? enriched.filter(({ item }) =>
+            (item.gameName || "").toLowerCase().includes(q) ||
+            (item.remoteGameName || "").toLowerCase().includes(q) ||
+            (item.localPath || "").toLowerCase().includes(q) ||
+            (item.remotePath || "").toLowerCase().includes(q))
+        : enriched;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="guided-empty">没有匹配「${escapeHtml(gameSearchQuery)}」的游戏。</div>`;
+        return;
+      }
+
+      filtered.sort((a, b) => {
+        const ra = statusSortRank(a.item);
+        const rb = statusSortRank(b.item);
+        if (ra !== rb) return ra - rb;
+        return (a.item.gameName || "").localeCompare(b.item.gameName || "", "zh-CN");
+      });
+
+      list.innerHTML = filtered.map(({ item, origIdx }) => {
         const syncActions = [];
         const utilActions = [];
         const safeName = escapeHtml(item.gameName);
+        const localPathError = !!(item.localGameId && item.localSnapshot && item.localSnapshot.error);
+        const localPathMissing = !!(item.localGameId && item.localSnapshot && !item.localSnapshot.exists);
 
         if (item.status === "remote_only_config") {
-          syncActions.push(`<button class="btn btn-primary btn-sm" onclick="importGamesFromPeer()">导入到本机</button>`);
-        } else if (item.status !== "local_only_config") {
+          syncActions.push(`<button class="btn btn-primary btn-sm" onclick="openPairModal(${origIdx})">配对 / 合并到本机</button>`);
+        } else if (item.status === "local_only_config") {
+          if (localPathError || localPathMissing) {
+            syncActions.push(`<button class="btn btn-amber btn-sm" onclick="quickBrowseGamePath('${escapeHtml(item.localGameId)}')">设置本机路径</button>`);
+          }
+        } else if (localPathError) {
+          syncActions.push(`<button class="btn btn-amber btn-sm" onclick="openSetPathModal(${origIdx})">设置本机路径</button>`);
+        } else {
+          if (localPathMissing) {
+            syncActions.push(`<button class="btn btn-primary btn-sm" onclick="openSetPathModal(${origIdx})">设置本机路径</button>`);
+          }
           if (item.status === "local_newer") {
             syncActions.push(`<button class="btn btn-primary btn-sm" onclick="pushGame('${safeName}')">推送到对方 →</button>`);
             syncActions.push(`<button class="btn btn-sm" onclick="pullGame('${safeName}')">用对方覆盖本机</button>`);
@@ -1394,6 +1808,11 @@
           } else if (item.status === "synced") {
             syncActions.push(`<button class="btn btn-sm" onclick="pushGame('${safeName}')">重新推送</button>`);
           }
+
+          if (item.localSnapshot && item.remoteSnapshot &&
+              ((item.localSnapshot.fileCount || 0) > 0 || (item.remoteSnapshot.fileCount || 0) > 0)) {
+            syncActions.push(`<button class="btn btn-sm" onclick="openDiffModal(${origIdx})" title="逐文件查看本机与对方差异">看差异</button>`);
+          }
         }
 
         if (item.localGameId) {
@@ -1403,29 +1822,45 @@
           utilActions.push(`<button class="btn btn-danger btn-sm" onclick="deleteGame('${escapeHtml(item.localGameId)}', '${safeName}')">删除</button>`);
         }
 
-        const divider = (syncActions.length > 0 && utilActions.length > 0) ? `<span class="divider-v"></span>` : "";
-        const reasonCls = item.status === "conflict" ? "game-reason conflict" : "game-reason";
+        const reasonCls = (item.status === "conflict" || localPathError) ? "game-reason conflict" : "game-reason";
         const coverThumb = item.localGameId
           ? renderCoverThumb(item.localGameId, item.gameName, item.localCoverHash, true)
           : renderCoverThumb("", item.gameName, "", false);
 
+        const crossNameBadge = (item.localGameId && item.remoteGameName &&
+          item.remoteGameName.trim().toLowerCase() !== item.gameName.trim().toLowerCase())
+          ? `<span class="badge badge-muted">对方名：${escapeHtml(item.remoteGameName)}</span>`
+          : "";
+
+        const suggestHint = (item.status === "remote_only_config" && item.suggestedLocalGameName)
+          ? `<div class="suggest-hint">疑似与本机「${escapeHtml(item.suggestedLocalGameName)}」为同一款游戏（${escapeHtml(item.suggestedMatchReason || "存在同名存档")}），可点下方「配对 / 合并到本机」</div>`
+          : "";
+
         return `
           <div class="game-row st-${escapeHtml(item.status)}">
-            <div class="game-main">
-              ${coverThumb}
-              <div class="game-info">
-                <div class="game-head">
-                  <span class="game-title">${safeName}</span>
-                  ${statusBadge(item.status)}
+            <div class="game-top">
+              <div class="game-main">
+                ${coverThumb}
+                <div class="game-info">
+                  <div class="game-head">
+                    <span class="game-title">${safeName}</span>
+                    ${crossNameBadge}
+                    ${statusBadge(item.status)}
+                  </div>
+                  <div class="${reasonCls}">${escapeHtml(item.reason)}</div>
+                  ${suggestHint}
+                  ${item.localPath ? `<div class="game-meta" title="${escapeHtml(item.localPath)}">本机路径：${escapeHtml(item.localPath)}</div>` : ""}
+                  ${!item.localPath && item.remotePath ? `<div class="game-meta" title="${escapeHtml(item.remotePath)}">对方路径：${escapeHtml(item.remotePath)}</div>` : ""}
+                  ${item.lastSyncedAtUtc ? `<div class="game-meta num">上次同步：${fmtFullTime(item.lastSyncedAtUtc)}</div>` : ""}
                 </div>
-                <div class="${reasonCls}">${escapeHtml(item.reason)}</div>
-                ${item.localPath ? `<div class="game-meta" title="${escapeHtml(item.localPath)}">本机路径：${escapeHtml(item.localPath)}</div>` : ""}
-                ${item.lastSyncedAtUtc ? `<div class="game-meta num">上次同步：${fmtFullTime(item.lastSyncedAtUtc)}</div>` : ""}
               </div>
+              ${snapHtml("本机存档", item.localSnapshot, true)}
+              ${snapHtml(`对方存档 (${compareData.peerDeviceName})`, item.remoteSnapshot, false)}
             </div>
-            ${snapHtml("本机存档", item.localSnapshot)}
-            ${snapHtml(`对方存档 (${compareData.peerDeviceName})`, item.remoteSnapshot)}
-            <div class="row-actions">${syncActions.join("")}${divider}${utilActions.join("")}</div>
+            <div class="game-bottom">
+              <div class="row-actions-left">${syncActions.join("")}</div>
+              <div class="row-actions-right">${utilActions.join("")}</div>
+            </div>
           </div>
         `;
       }).join("");
@@ -1436,8 +1871,66 @@
         document.getElementById("settingDeviceName").value = appStatus.deviceName || "";
         document.getElementById("settingPairCode").value = appStatus.pairCode || "";
         document.getElementById("settingMaxBackups").value = appStatus.maxBackupsPerGame || 30;
+        document.getElementById("settingCustomBackupDir").value = appStatus.customBackupDir || "";
+        document.getElementById("effectiveBackupDirHint").textContent = `当前实际备份目录：${appStatus.effectiveBackupDir || "默认 backups 目录"}`;
+        document.getElementById("settingCurrentVersion").textContent = `当前版本 v${appStatus.appVersion || "1.1.0"}`;
       }
+      document.getElementById("updateCheckResult").textContent = "";
       document.getElementById("settingsModal").classList.add("open");
+    }
+
+    async function browseBackupDir() {
+      const initialPath = document.getElementById("settingCustomBackupDir").value.trim();
+      try {
+        const res = await api("/api/local/pick-folder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initialPath })
+        });
+        if (!res.cancelled) {
+          document.getElementById("settingCustomBackupDir").value = res.path;
+        }
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    function resetBackupDir() {
+      document.getElementById("settingCustomBackupDir").value = "";
+    }
+
+    async function openReleasesPage() {
+      try {
+        await api("/api/local/open-releases", { method: "POST" });
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    async function checkForUpdates() {
+      const btn = document.getElementById("btnCheckUpdate");
+      const out = document.getElementById("updateCheckResult");
+      btn.disabled = true;
+      out.style.color = "var(--muted)";
+      out.textContent = "正在连接 GitHub 查询最新版本...";
+      try {
+        const res = await api("/api/local/check-update");
+        if (res.error) {
+          out.style.color = "var(--amber-text)";
+          out.textContent = `${res.error}（可点击“打开 Releases 下载页”手动查看）`;
+        } else if (res.hasUpdate) {
+          out.style.color = "var(--green-text)";
+          out.innerHTML = `发现新版本 <strong>v${escapeHtml(res.latestVersion)}</strong>（当前 v${escapeHtml(res.currentVersion)}），请点击上方「打开 Releases 下载页」更新（升级前请确保两端同步到同一版本）。`;
+        } else {
+          out.style.color = "var(--green-text)";
+          out.textContent = `当前 v${res.currentVersion} 已是最新版本（GitHub 最新：v${res.latestVersion || res.currentVersion}）。`;
+        }
+      } catch (ex) {
+        out.style.color = "var(--amber-text)";
+        out.textContent = `检查失败：${ex.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function closeSettingsModal() {
@@ -1495,7 +1988,8 @@
           body: JSON.stringify({
             deviceName: document.getElementById("settingDeviceName").value.trim(),
             pairCode: document.getElementById("settingPairCode").value.trim(),
-            maxBackupsPerGame: parseInt(document.getElementById("settingMaxBackups").value, 10) || 30
+            maxBackupsPerGame: parseInt(document.getElementById("settingMaxBackups").value, 10) || 30,
+            customBackupDir: document.getElementById("settingCustomBackupDir").value.trim()
           })
         });
         closeSettingsModal();
@@ -1533,16 +2027,69 @@
       }
     }
 
+    async function quickBrowseGamePath(gameId) {
+      const found = localGames.find(x => x.game.id === gameId);
+      if (!found) return;
+      const g = found.game;
+      const endpoint = g.mode === "file" ? "/api/local/pick-file" : "/api/local/pick-folder";
+      try {
+        const res = await api(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initialPath: g.path || "" })
+        });
+        if (res.cancelled) return;
+        await api(`/api/local/games/${encodeURIComponent(g.id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: g.name,
+            mode: g.mode,
+            path: res.portablePath || res.path,
+            includePatterns: g.includePatterns || [],
+            excludePatterns: g.excludePatterns || [],
+            processName: g.processName || ""
+          })
+        });
+        toast("本机存档路径已更新", "success");
+        await refreshAll();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
     async function importGamesFromPeer() {
       if (!selectedPeer) return;
+      const remoteOnly = (compareData?.items || [])
+        .map((item, origIdx) => ({ item, origIdx }))
+        .filter(x => x.item.status === "remote_only_config");
+
+      if (remoteOnly.length === 0) {
+        toast("对方所有游戏本机均已配置，无需导入");
+        return;
+      }
+
+      if (remoteOnly.length === 1) {
+        openPairModal(remoteOnly[0].origIdx);
+        return;
+      }
+
       try {
         const res = await api("/api/local/import-games", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ host: selectedPeer.host, port: selectedPeer.port })
         });
-        toast(res.importedCount > 0 ? `成功导入 ${res.importedCount} 款游戏配置` : "没有可导入的新游戏（本机均已配置）", "success");
         await refreshAll();
+        const importedIds = new Set((res.imported || []).map(g => g.id));
+        const needPathCount = (localGames || []).filter(x =>
+          importedIds.has(x.game.id) && (!x.snapshot || !x.snapshot.exists || !!x.snapshot.error)
+        ).length;
+        if (needPathCount > 0) {
+          toast(`已导入 ${res.importedCount} 款游戏，其中 ${needPathCount} 款在本机尚无对应目录，请点击卡片上的「设置本机路径」`, "warn");
+        } else {
+          toast(res.importedCount > 0 ? `成功导入 ${res.importedCount} 款游戏配置` : "没有可导入的新游戏（本机均已配置）", "success");
+        }
       } catch (ex) {
         toast(ex.message, "error");
       }
@@ -1674,6 +2221,7 @@
         document.getElementById("gameName").value = g.name;
         document.getElementById("gameMode").value = g.mode || "folder";
         document.getElementById("gamePath").value = g.path;
+        document.getElementById("gameIncludes").value = (g.includePatterns || []).join(", ");
         document.getElementById("gameExcludes").value = (g.excludePatterns || []).join(", ");
         document.getElementById("gameProcess").value = g.processName || "";
         if (g.coverHash) {
@@ -1686,6 +2234,7 @@
         document.getElementById("gameName").value = "";
         document.getElementById("gameMode").value = "folder";
         document.getElementById("gamePath").value = "";
+        document.getElementById("gameIncludes").value = "";
         document.getElementById("gameExcludes").value = "*.tmp, *.log, *.bak, Thumbs.db, desktop.ini";
         document.getElementById("gameProcess").value = "";
         setModalCoverPreview(null);
@@ -1762,13 +2311,18 @@
       }
     }
 
+    function splitPatternInput(raw) {
+      return String(raw || "").split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    }
+
     async function saveGame() {
       const id = document.getElementById("editGameId").value;
       const payload = {
         name: document.getElementById("gameName").value.trim(),
         mode: document.getElementById("gameMode").value,
         path: document.getElementById("gamePath").value.trim(),
-        excludePatterns: document.getElementById("gameExcludes").value.split(",").map(s => s.trim()).filter(Boolean),
+        includePatterns: splitPatternInput(document.getElementById("gameIncludes").value),
+        excludePatterns: splitPatternInput(document.getElementById("gameExcludes").value),
         processName: document.getElementById("gameProcess").value.trim()
       };
       try {
@@ -1830,6 +2384,7 @@
     async function openBackupModal(gameId, gameName) {
       currentBackupGameId = gameId;
       document.getElementById("backupModalTitle").textContent = `备份管理 · ${gameName}`;
+      document.getElementById("manualBackupNote").value = "";
       document.getElementById("backupModal").classList.add("open");
       await loadBackupList();
     }
@@ -1862,6 +2417,7 @@
           <div class="backup-item">
             <div>
               <div style="font-weight:600; color:var(--text-strong);" class="num">${fmtFullTime(b.createdAtUtc)} · ${escapeHtml(translateReason(b.reason))}</div>
+              ${b.note ? `<div style="font-size:12px; color:var(--blue-text); margin-top:2px;">备注：${escapeHtml(b.note)}</div>` : ""}
               <div class="num" style="font-size:12px; color:var(--muted);">${escapeHtml(b.fileName)} · ${b.fileCount} 个文件 · ${fmtSize(b.sizeBytes)}</div>
             </div>
             <button class="btn btn-amber btn-sm" onclick="restoreBackup('${escapeHtml(b.fileName)}')">还原此备份</button>
@@ -1874,8 +2430,14 @@
 
     async function createManualBackup() {
       if (!currentBackupGameId) return;
+      const note = document.getElementById("manualBackupNote").value.trim();
       try {
-        await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}/create`, { method: "POST" });
+        await api(`/api/local/backups/${encodeURIComponent(currentBackupGameId)}/create`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note })
+        });
+        document.getElementById("manualBackupNote").value = "";
         toast("已创建手动备份", "success");
         await loadBackupList();
       } catch (ex) {
@@ -1911,6 +2473,491 @@
       }
     }
 
+    function openDiffModal(itemIdx) {
+      if (!compareData || !compareData.items || !compareData.items[itemIdx]) return;
+      currentDiffItem = compareData.items[itemIdx];
+      document.getElementById("diffModalTitle").textContent = `文件差异对比 · ${currentDiffItem.gameName}`;
+
+      const rows = buildDiffRows(currentDiffItem);
+      const changedCount = rows.filter(r => r.kind !== "same").length;
+      document.getElementById("diffOnlyChanged").checked = changedCount > 0;
+      document.getElementById("diffModal").classList.add("open");
+      renderDiffTable();
+    }
+
+    function closeDiffModal() {
+      document.getElementById("diffModal").classList.remove("open");
+      currentDiffItem = null;
+    }
+
+    function buildDiffRows(item) {
+      const localFiles = item.localSnapshot?.files || [];
+      const remoteFiles = item.remoteSnapshot?.files || [];
+      const map = new Map();
+
+      for (const lf of localFiles) {
+        const key = (lf.relativePath || "").toLowerCase();
+        map.set(key, { path: lf.relativePath, local: lf, remote: null });
+      }
+      for (const rf of remoteFiles) {
+        const key = (rf.relativePath || "").toLowerCase();
+        const existing = map.get(key);
+        if (existing) {
+          existing.remote = rf;
+        } else {
+          map.set(key, { path: rf.relativePath, local: null, remote: rf });
+        }
+      }
+
+      const rows = [];
+      for (const entry of map.values()) {
+        let kind = "same";
+        if (entry.local && !entry.remote) kind = "local_only";
+        else if (!entry.local && entry.remote) kind = "remote_only";
+        else if (entry.local && entry.remote) {
+          const sameSha = (entry.local.sha256 || "").toLowerCase() === (entry.remote.sha256 || "").toLowerCase();
+          if (!sameSha || entry.local.size !== entry.remote.size) kind = "diff";
+        }
+        rows.push({ ...entry, kind });
+      }
+
+      const order = { diff: 0, local_only: 1, remote_only: 2, same: 3 };
+      rows.sort((a, b) => {
+        if (order[a.kind] !== order[b.kind]) return order[a.kind] - order[b.kind];
+        return a.path.localeCompare(b.path);
+      });
+      return rows;
+    }
+
+    function renderDiffTable() {
+      if (!currentDiffItem) return;
+      const rows = buildDiffRows(currentDiffItem);
+      const onlyChanged = document.getElementById("diffOnlyChanged").checked;
+      const visible = onlyChanged ? rows.filter(r => r.kind !== "same") : rows;
+
+      const cntDiff = rows.filter(r => r.kind === "diff").length;
+      const cntLocal = rows.filter(r => r.kind === "local_only").length;
+      const cntRemote = rows.filter(r => r.kind === "remote_only").length;
+      const cntSame = rows.filter(r => r.kind === "same").length;
+      document.getElementById("diffModalSummary").textContent =
+        `共 ${rows.length} 个文件：内容不同 ${cntDiff} · 仅本机 ${cntLocal} · 仅对方 ${cntRemote} · 一致 ${cntSame}`;
+
+      const tbody = document.getElementById("diffTableBody");
+      if (visible.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:16px;">所有文件完全一致，无差异项。</td></tr>`;
+        return;
+      }
+
+      const badgeMap = {
+        diff: `<span class="badge badge-conflict">内容不同</span>`,
+        local_only: `<span class="badge badge-local_newer">仅本机</span>`,
+        remote_only: `<span class="badge badge-remote_newer">仅对方</span>`,
+        same: `<span class="badge badge-synced">一致</span>`
+      };
+
+      const fmtCell = f => f
+        ? `<div class="num">${fmtSize(f.size)}</div><div class="num" style="color:var(--muted); font-size:11px;">${escapeHtml(fmtFullTime(f.lastWriteUtc))}</div>`
+        : `<span style="color:var(--muted);">—</span>`;
+
+      tbody.innerHTML = visible.map(r => `
+        <tr>
+          <td style="word-break:break-all; font-weight:500; color:var(--text-strong);">${escapeHtml(r.path)}</td>
+          <td>${badgeMap[r.kind] || ""}</td>
+          <td>${fmtCell(r.local)}</td>
+          <td>${fmtCell(r.remote)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function openHistoryModal() {
+      document.getElementById("historyModal").classList.add("open");
+      await loadHistoryList();
+    }
+
+    function closeHistoryModal() {
+      document.getElementById("historyModal").classList.remove("open");
+    }
+
+    function actionBadge(entry) {
+      if (!entry.success) return `<span class="badge" style="background:var(--red-bg); color:var(--red-text);">失败</span>`;
+      const map = {
+        push: `<span class="badge badge-local_newer">推送</span>`,
+        pull: `<span class="badge badge-remote_newer">拉取</span>`,
+        receive: `<span class="badge badge-synced">接收</span>`,
+        restore: `<span class="badge badge-conflict">还原</span>`,
+        backup: `<span class="badge badge-muted">备份</span>`
+      };
+      return map[entry.action] || `<span class="badge badge-muted">${escapeHtml(entry.action)}</span>`;
+    }
+
+    async function loadHistoryList() {
+      const el = document.getElementById("historyList");
+      el.innerHTML = "加载中...";
+      try {
+        const items = await api("/api/local/history");
+        if (!items || items.length === 0) {
+          el.innerHTML = `<div class="guided-empty">暂无同步与备份记录。</div>`;
+          return;
+        }
+        el.innerHTML = items.map(h => `
+          <div class="history-item">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                ${actionBadge(h)}
+                <strong style="color:var(--text-strong);">${escapeHtml(h.gameName)}</strong>
+                ${h.peerName ? `<span style="color:var(--muted);">· ${escapeHtml(h.peerName)}</span>` : ""}
+              </div>
+              <span class="num" style="font-size:11.5px; color:var(--muted);">${escapeHtml(fmtFullTime(h.timestampUtc))}</span>
+            </div>
+            <div style="margin-top:4px; color:var(--text);">${escapeHtml(h.message)}</div>
+            ${h.backupFile ? `<div class="num" style="margin-top:2px; font-size:11.5px; color:var(--muted);">关联备份：${escapeHtml(h.backupFile)}</div>` : ""}
+          </div>
+        `).join("");
+      } catch (ex) {
+        el.innerHTML = `<div style="color:var(--red-text);">${escapeHtml(ex.message)}</div>`;
+      }
+    }
+
+    async function clearHistory() {
+      if (!confirm("确定清空所有同步与备份记录吗？")) return;
+      try {
+        await api("/api/local/history", { method: "DELETE" });
+        toast("已清空记录");
+        await loadHistoryList();
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    function openPairModal(itemIdx) {
+      if (!compareData || !compareData.items || !compareData.items[itemIdx]) return;
+      currentPairMode = "pair";
+      currentPairItem = compareData.items[itemIdx];
+      lastPairValidation = null;
+      document.getElementById("pairConfirmBtn").disabled = true;
+      document.getElementById("pairValidationBox").style.display = "none";
+      document.getElementById("pairTabsBar").style.display = "flex";
+      document.getElementById("pairLocalName").disabled = false;
+
+      const remoteTitle = currentPairItem.remoteGameName || currentPairItem.gameName;
+      document.getElementById("pairModalTitle").textContent = `配对 / 合并到本机 · ${remoteTitle}`;
+
+      const rs = currentPairItem.remoteSnapshot;
+      const remoteFilesText = (rs && rs.exists && rs.fileCount > 0)
+        ? `${rs.fileCount} 个文件 · ${fmtSize(rs.totalBytes)}`
+        : "对方尚无存档文件";
+      document.getElementById("pairRemoteSummary").innerHTML = `
+        <div class="help-step-title">对方（${escapeHtml(compareData.peerDeviceName)}）配置概览</div>
+        <div class="help-step-desc num">
+          游戏名：<b>${escapeHtml(remoteTitle)}</b> · 模式：${currentPairItem.remoteMode === "file" ? "单文件" : "文件夹"} · 存档：${remoteFilesText}<br/>
+          对方路径：${escapeHtml(currentPairItem.remotePath || "")}
+        </div>
+      `;
+
+      const hint = document.getElementById("pairPathHint");
+      const browseBtn = document.getElementById("pairBrowseBtn");
+      document.getElementById("pairLocalName").value = remoteTitle;
+      document.getElementById("pairMode").value = currentPairItem.remoteMode || "folder";
+      if (currentPairItem.remotePathExistsLocally) {
+        document.getElementById("pairLocalPath").value = currentPairItem.remotePath || "";
+        hint.className = "banner warn";
+        hint.style.display = "block";
+        hint.textContent = "检测到对方路径在本机已存在，已自动填入并检查匹配。如本机实际放在其他位置，可点击「浏览选择」重新指定。";
+        browseBtn.classList.remove("btn-primary");
+      } else {
+        document.getElementById("pairLocalPath").value = "";
+        hint.className = "banner warn";
+        hint.style.display = "block";
+        hint.textContent = `对方路径（${currentPairItem.remotePath || ""}）在本机不存在，请点击右侧「浏览选择」选出这台电脑的存档文件夹。`;
+        browseBtn.classList.add("btn-primary");
+      }
+      document.getElementById("pairIncludes").value = (currentPairItem.remoteIncludePatterns || []).join(", ");
+      document.getElementById("pairExcludes").value = (currentPairItem.remoteExcludePatterns || []).join(", ");
+      document.getElementById("pairProcess").value = currentPairItem.remoteProcessName || "";
+
+      const pairedIds = new Set(
+        (compareData.items || [])
+          .filter(x => x.status !== "local_only_config" && x.localGameId)
+          .map(x => x.localGameId)
+      );
+      const candidates = localGames.filter(x => !pairedIds.has(x.game.id));
+      const sel = document.getElementById("pairMergeSelect");
+      if (candidates.length === 0) {
+        sel.innerHTML = `<option value="">本机没有未配对的游戏（请切换上方「在本机新建并选路径」）</option>`;
+        sel.disabled = true;
+      } else {
+        sel.disabled = false;
+        sel.innerHTML = candidates.map(({ game, snapshot }) => {
+          const cnt = snapshot && snapshot.exists ? `${snapshot.fileCount} 个文件` : "暂无文件";
+          const modeLabel = game.mode === "file" ? "单文件" : "文件夹";
+          const star = currentPairItem.suggestedLocalGameId === game.id ? "【推荐匹配】" : "";
+          return `<option value="${escapeHtml(game.id)}">${star}${escapeHtml(game.name)}（${modeLabel} · ${cnt} · ${escapeHtml(game.path)}）</option>`;
+        }).join("");
+        if (currentPairItem.suggestedLocalGameId) {
+          sel.value = currentPairItem.suggestedLocalGameId;
+        }
+      }
+
+      const defaultTab = (currentPairItem.suggestedLocalGameId && candidates.length > 0) ? "merge" : "create";
+      switchPairTab(defaultTab, false);
+      document.getElementById("pairModal").classList.add("open");
+
+      if (defaultTab === "merge" || document.getElementById("pairLocalPath").value.trim()) {
+        validatePair();
+      }
+    }
+
+    function openSetPathModal(itemIdx) {
+      if (!compareData || !compareData.items || !compareData.items[itemIdx]) return;
+      currentPairMode = "setpath";
+      currentPairItem = compareData.items[itemIdx];
+      currentPairTab = "create";
+      lastPairValidation = null;
+
+      const found = localGames.find(x => x.game.id === currentPairItem.localGameId);
+      if (!found) return;
+      const g = found.game;
+
+      document.getElementById("pairModalTitle").textContent = `设置本机存档路径 · ${g.name}`;
+      document.getElementById("pairTabsBar").style.display = "none";
+      document.getElementById("pairCreatePane").style.display = "block";
+      document.getElementById("pairMergePane").style.display = "none";
+      document.getElementById("pairConfirmBtn").textContent = "保存本机路径";
+      document.getElementById("pairConfirmBtn").disabled = true;
+      document.getElementById("pairValidationBox").style.display = "none";
+      document.getElementById("pairLocalName").disabled = false;
+
+      const rs = currentPairItem.remoteSnapshot;
+      const remoteFilesText = (rs && rs.exists && rs.fileCount > 0)
+        ? `${rs.fileCount} 个文件 · ${fmtSize(rs.totalBytes)}`
+        : "对方尚无存档文件";
+      document.getElementById("pairRemoteSummary").innerHTML = `
+        <div class="help-step-title">对方（${escapeHtml(compareData.peerDeviceName)}）参考信息</div>
+        <div class="help-step-desc num">
+          游戏名：<b>${escapeHtml(currentPairItem.remoteGameName || currentPairItem.gameName)}</b> · 模式：${g.mode === "file" ? "单文件" : "文件夹"} · 存档：${remoteFilesText}<br/>
+          对方路径：${escapeHtml(currentPairItem.remotePath || "未配置")}
+        </div>
+      `;
+
+      document.getElementById("pairLocalName").value = g.name;
+      document.getElementById("pairMode").value = g.mode || "folder";
+      document.getElementById("pairIncludes").value = (g.includePatterns || []).join(", ");
+      document.getElementById("pairExcludes").value = (g.excludePatterns || []).join(", ");
+      document.getElementById("pairProcess").value = g.processName || "";
+
+      const hint = document.getElementById("pairPathHint");
+      const browseBtn = document.getElementById("pairBrowseBtn");
+      const hasErr = !!(currentPairItem.localSnapshot && currentPairItem.localSnapshot.error);
+      const isMissing = !!(currentPairItem.localSnapshot && !currentPairItem.localSnapshot.exists);
+
+      if (hasErr) {
+        document.getElementById("pairLocalPath").value = "";
+        hint.className = "banner err";
+        hint.style.display = "block";
+        hint.textContent = `${currentPairItem.localSnapshot.error} —— 请点击右侧「浏览选择」重新指定本机存档路径。`;
+        browseBtn.classList.add("btn-primary");
+      } else if (isMissing) {
+        document.getElementById("pairLocalPath").value = g.path || "";
+        hint.className = "banner warn";
+        hint.style.display = "block";
+        hint.textContent = "本机当前路径尚不存在，如存放位置不同请点击右侧「浏览选择」修改。";
+        browseBtn.classList.add("btn-primary");
+      } else {
+        document.getElementById("pairLocalPath").value = g.path || "";
+        hint.style.display = "none";
+        browseBtn.classList.remove("btn-primary");
+      }
+
+      document.getElementById("pairModal").classList.add("open");
+      if (document.getElementById("pairLocalPath").value.trim()) {
+        validatePair();
+      }
+    }
+
+    function closePairModal() {
+      document.getElementById("pairModal").classList.remove("open");
+      currentPairItem = null;
+      lastPairValidation = null;
+    }
+
+    function switchPairTab(tab, autoCheck = true) {
+      currentPairTab = tab;
+      document.getElementById("pairTabCreate").classList.toggle("active", tab === "create");
+      document.getElementById("pairTabMerge").classList.toggle("active", tab === "merge");
+      document.getElementById("pairCreatePane").style.display = tab === "create" ? "block" : "none";
+      document.getElementById("pairMergePane").style.display = tab === "merge" ? "block" : "none";
+      document.getElementById("pairConfirmBtn").textContent = tab === "merge" ? "确认合并为同一游戏" : "确认配对并保存";
+      invalidatePairCheck();
+      if (autoCheck) {
+        if ((tab === "merge" && document.getElementById("pairMergeSelect").value) ||
+            (tab === "create" && document.getElementById("pairLocalPath").value.trim())) {
+          validatePair();
+        }
+      }
+    }
+
+    function invalidatePairCheck() {
+      lastPairValidation = null;
+      document.getElementById("pairConfirmBtn").disabled = true;
+    }
+
+    async function browsePairPath() {
+      const mode = document.getElementById("pairMode").value;
+      const endpoint = mode === "file" ? "/api/local/pick-file" : "/api/local/pick-folder";
+      const initialPath = document.getElementById("pairLocalPath").value.trim();
+      try {
+        const res = await api(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initialPath })
+        });
+        if (!res.cancelled) {
+          const usePortable = document.getElementById("pairUsePortablePath").checked;
+          document.getElementById("pairLocalPath").value = usePortable ? res.portablePath : res.path;
+          await validatePair();
+        }
+      } catch (ex) {
+        toast(ex.message, "error");
+      }
+    }
+
+    function renderPairValidation(v) {
+      const box = document.getElementById("pairValidationBox");
+      box.style.display = "block";
+      const cls = !v.matched ? "err" : (v.level === "empty_ready" || v.level === "remote_empty" ? "info" : "ok");
+      const titleText = !v.matched
+        ? "❌ 校验不通过，已拦截保存"
+        : (v.level === "empty_ready" || v.level === "remote_empty" ? "ℹ️ 空目录就绪，可保存配对" : "✅ 匹配成功，确认为同一款游戏结构");
+
+      const fmtSamples = (arr, emptyMsg) => arr && arr.length > 0
+        ? `<ul class="sample-list">${arr.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`
+        : `<div style="font-size:11.5px; color:var(--muted);">${emptyMsg}</div>`;
+
+      box.className = `val-box ${cls}`;
+      box.innerHTML = `
+        <div class="val-title">${titleText}</div>
+        <div>${escapeHtml(v.reason || "")}</div>
+        ${v.resolvedLocalPath ? `<div class="num" style="font-size:11.5px; color:var(--muted); margin-top:3px;">本机解析路径：${escapeHtml(v.resolvedLocalPath)}</div>` : ""}
+        <div class="sample-grid">
+          <div class="sample-col">
+            <div class="sample-col-title num">对方示例文件（共 ${v.remoteFileCount} 个）</div>
+            ${fmtSamples(v.remoteSampleFiles, "对方暂无存档文件")}
+          </div>
+          <div class="sample-col">
+            <div class="sample-col-title num">本机示例文件（共 ${v.localFileCount} 个）</div>
+            ${fmtSamples(v.localSampleFiles, "本机该路径暂无存档文件")}
+          </div>
+        </div>
+      `;
+    }
+
+    async function validatePair() {
+      if (!selectedPeer || !currentPairItem) return;
+      const box = document.getElementById("pairValidationBox");
+      invalidatePairCheck();
+
+      const payload = {
+        host: selectedPeer.host,
+        port: selectedPeer.port,
+        remoteSyncKey: currentPairItem.syncKey,
+        remoteGameName: currentPairItem.remoteGameName || currentPairItem.gameName,
+        action: currentPairTab
+      };
+
+      if (currentPairTab === "merge") {
+        const localGameId = document.getElementById("pairMergeSelect").value;
+        if (!localGameId) {
+          box.className = "val-box err";
+          box.style.display = "block";
+          box.innerHTML = `<div class="val-title">没有可合并的本机游戏</div><div>请切换到「在本机新建并选路径」。</div>`;
+          return;
+        }
+        payload.localGameId = localGameId;
+      } else {
+        payload.mode = document.getElementById("pairMode").value;
+        payload.localPath = document.getElementById("pairLocalPath").value.trim();
+        payload.includePatterns = splitPatternInput(document.getElementById("pairIncludes").value);
+        payload.excludePatterns = splitPatternInput(document.getElementById("pairExcludes").value);
+      }
+
+      box.className = "val-box info";
+      box.style.display = "block";
+      box.innerHTML = `<div class="val-title">正在检查两边存档文件结构...</div>`;
+
+      try {
+        const res = await api("/api/local/pair/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        lastPairValidation = res;
+        document.getElementById("pairConfirmBtn").disabled = !res.matched;
+        renderPairValidation(res);
+      } catch (ex) {
+        box.className = "val-box err";
+        box.innerHTML = `<div class="val-title">校验失败</div><div>${escapeHtml(ex.message)}</div>`;
+      }
+    }
+
+    async function applyPair() {
+      if (!selectedPeer || !currentPairItem || !lastPairValidation || !lastPairValidation.matched) return;
+
+      if (currentPairMode === "setpath") {
+        try {
+          await api(`/api/local/games/${encodeURIComponent(currentPairItem.localGameId)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: document.getElementById("pairLocalName").value.trim(),
+              mode: document.getElementById("pairMode").value,
+              path: document.getElementById("pairLocalPath").value.trim(),
+              includePatterns: splitPatternInput(document.getElementById("pairIncludes").value),
+              excludePatterns: splitPatternInput(document.getElementById("pairExcludes").value),
+              processName: document.getElementById("pairProcess").value.trim()
+            })
+          });
+          toast("本机存档路径已更新", "success");
+          closePairModal();
+          await refreshAll();
+        } catch (ex) {
+          toast(`保存失败：${ex.message}`, "error");
+        }
+        return;
+      }
+
+      const payload = {
+        host: selectedPeer.host,
+        port: selectedPeer.port,
+        remoteSyncKey: currentPairItem.syncKey,
+        remoteGameName: currentPairItem.remoteGameName || currentPairItem.gameName,
+        action: currentPairTab
+      };
+
+      if (currentPairTab === "merge") {
+        payload.localGameId = document.getElementById("pairMergeSelect").value;
+      } else {
+        payload.localName = document.getElementById("pairLocalName").value.trim();
+        payload.mode = document.getElementById("pairMode").value;
+        payload.localPath = document.getElementById("pairLocalPath").value.trim();
+        payload.includePatterns = splitPatternInput(document.getElementById("pairIncludes").value);
+        payload.excludePatterns = splitPatternInput(document.getElementById("pairExcludes").value);
+        payload.processName = document.getElementById("pairProcess").value.trim();
+      }
+
+      try {
+        await api("/api/local/pair/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        toast("配对成功！两台设备已关联为同一款游戏", "success");
+        closePairModal();
+        await refreshAll();
+      } catch (ex) {
+        toast(`配对失败：${ex.message}`, "error");
+      }
+    }
+
     async function refreshAll(showToast = false) {
       try {
         await Promise.all([loadStatus(), loadLocalGames()]);
@@ -1933,7 +2980,11 @@
           if (r === "cover_updated") {
             toast("已收到对方同步的新封面，界面已自动刷新", "success");
           } else if (r === "save_updated") {
-            toast("已收到对方推送的存档，界面已自动刷新", "success");
+            toast("对方存档状态已更新，界面已自动刷新", "success");
+          } else if (r === "pair_updated") {
+            toast("对方已完成游戏配对，界面已自动刷新", "success");
+          } else if (r === "games_updated") {
+            toast("对方更新了游戏配置或路径，界面已自动刷新", "success");
           }
         }
       }, 250);

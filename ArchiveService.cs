@@ -87,7 +87,7 @@ public sealed class ArchiveService
         }
     }
 
-    public async Task<ArchiveManifest> ApplyArchiveAsync(
+    public async Task<(ArchiveManifest Manifest, string? BackupFileName)> ApplyArchiveAsync(
         GameEntry game,
         Stream zipStream,
         string backupReason,
@@ -196,7 +196,7 @@ public sealed class ArchiveService
             snapshotService.CheckWritable(game);
 
             // 5. Force backup existing local save before touching target.
-            backupService.CreateBackup(game, backupReason);
+            var preBackup = backupService.CreateBackup(game, backupReason);
 
             // 6. Atomic swap with rollback protection.
             var resolvedTarget = PathHelper.ExpandPath(game.Path);
@@ -206,10 +206,10 @@ public sealed class ArchiveService
             }
             else
             {
-                ApplyFolderWithRollback(resolvedTarget, game.ExcludePatterns, stagedFiles, rollbackDir);
+                ApplyFolderWithRollback(resolvedTarget, game, stagedFiles, rollbackDir);
             }
 
-            return manifest;
+            return (manifest, preBackup?.FileName);
         }
         finally
         {
@@ -270,7 +270,7 @@ public sealed class ArchiveService
 
     private static void ApplyFolderWithRollback(
         string targetDir,
-        List<string> excludePatterns,
+        GameEntry game,
         List<(SaveFileEntry Meta, string StagedFullPath)> stagedFiles,
         string rollbackDir)
     {
@@ -282,11 +282,11 @@ public sealed class ArchiveService
 
         try
         {
-            // Move existing non-excluded files into rollbackDir (leaving excluded files like *.log untouched).
+            // Move existing included files into rollbackDir (leaving excluded and non-whitelisted files untouched).
             foreach (var existing in Directory.EnumerateFiles(targetDir, "*", SearchOption.AllDirectories))
             {
                 var rel = PathHelper.NormalizeRelativePath(Path.GetRelativePath(targetDir, existing));
-                if (PathHelper.MatchesGlob(rel, excludePatterns))
+                if (!SnapshotService.IsFileIncluded(rel, game))
                 {
                     continue;
                 }

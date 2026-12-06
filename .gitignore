@@ -8,6 +8,7 @@ dist/
 # Local runtime config & save sync data
 config.json
 sync_state.json
+sync_history.json
 backups/
 covers/
 .staging/

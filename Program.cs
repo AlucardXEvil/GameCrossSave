@@ -213,6 +213,10 @@ internal static class Program
             {
                 opts.BrowserMode = true;
             }
+            else if (arg.Equals("--version-override", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                opts.VersionOverride = args[++i].Trim();
+            }
         }
         return opts;
     }

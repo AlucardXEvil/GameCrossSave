@@ -3,12 +3,28 @@ using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace GameCrossSave;
 
 public static class ApiEndpoints
 {
     private const string AuthorHomeUrl = "https://space.bilibili.com/1736447535";
+    private const string ReleasesPageUrl = "https://github.com/AlucardXEvil/GameCrossSave/releases/latest";
+    private const string GitHubLatestApiUrl = "https://api.github.com/repos/AlucardXEvil/GameCrossSave/releases/latest";
+
+    private static readonly HttpClient UpdateCheckClient = CreateUpdateCheckClient();
+
+    private static HttpClient CreateUpdateCheckClient()
+    {
+        var client = new HttpClient(new HttpClientHandler { UseProxy = true })
+        {
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+        client.DefaultRequestHeaders.Add("User-Agent", "GameCrossSave");
+        client.DefaultRequestHeaders.Add("Accept", "application/vnd.github+json");
+        return client;
+    }
 
     public static void Configure(WebApplication app, IUiHost? uiHost, SessionWatchService sessionWatch)
     {
@@ -30,17 +46,38 @@ public static class ApiEndpoints
                     return;
                 }
             }
-            else if (path.StartsWith("/api/peer/", StringComparison.OrdinalIgnoreCase) &&
-                     !path.Equals("/api/peer/ping", StringComparison.OrdinalIgnoreCase))
+            else if (path.StartsWith("/api/peer/", StringComparison.OrdinalIgnoreCase))
             {
-                var configStore = ctx.RequestServices.GetRequiredService<ConfigStore>();
-                var pairCode = configStore.GetConfigSnapshot().PairCode;
-                var provided = ctx.Request.Headers["X-Sync-Token"].FirstOrDefault() ?? string.Empty;
-                if (!ConstantTimeEquals(provided, pairCode))
+                var runtimeOptions = ctx.RequestServices.GetRequiredService<RuntimeOptions>();
+                ctx.Response.Headers["X-App-Version"] = runtimeOptions.EffectiveVersion;
+
+                if (!path.Equals("/api/peer/ping", StringComparison.OrdinalIgnoreCase))
                 {
-                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    await ctx.Response.WriteAsJsonAsync(new { error = "配对码不正确" });
-                    return;
+                    var configStore = ctx.RequestServices.GetRequiredService<ConfigStore>();
+                    var pairCode = configStore.GetConfigSnapshot().PairCode;
+                    var provided = ctx.Request.Headers["X-Sync-Token"].FirstOrDefault() ?? string.Empty;
+                    if (!ConstantTimeEquals(provided, pairCode))
+                    {
+                        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        await ctx.Response.WriteAsJsonAsync(new { error = "配对码不正确" });
+                        return;
+                    }
+
+                    var remoteVersion = ctx.Request.Headers["X-App-Version"].FirstOrDefault()?.Trim() ?? string.Empty;
+                    if (!string.Equals(remoteVersion, runtimeOptions.EffectiveVersion, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ctx.Response.StatusCode = StatusCodes.Status426UpgradeRequired;
+                        await ctx.Response.WriteAsJsonAsync(new
+                        {
+                            error = string.IsNullOrWhiteSpace(remoteVersion)
+                                ? $"软件版本不兼容（本机 v{runtimeOptions.EffectiveVersion}，对方为旧版本），已禁止传输，请将两台设备升级到相同版本"
+                                : $"软件版本不一致（本机 v{runtimeOptions.EffectiveVersion}，对方 v{remoteVersion}），已禁止传输，请将两台设备更新到相同版本",
+                            code = "VERSION_MISMATCH",
+                            localVersion = runtimeOptions.EffectiveVersion,
+                            remoteVersion = string.IsNullOrWhiteSpace(remoteVersion) ? "old" : remoteVersion
+                        });
+                        return;
+                    }
                 }
             }
 
@@ -90,6 +127,7 @@ public static class ApiEndpoints
             ConfigStore configStore,
             SyncService syncService,
             SessionWatchService watcher,
+            RuntimeOptions runtimeOptions,
             CancellationToken ct) =>
         {
             var cfg = configStore.GetConfigSnapshot();
@@ -102,6 +140,8 @@ public static class ApiEndpoints
                 udpPort = cfg.UdpPort,
                 pairCode = cfg.PairCode,
                 maxBackupsPerGame = cfg.MaxBackupsPerGame,
+                customBackupDir = cfg.CustomBackupDir,
+                effectiveBackupDir = configStore.BackupsRootDir,
                 dataDir = configStore.DataDir,
                 lanIps = DiscoveryService.GetLocalLanIps(),
                 manualPeers = cfg.ManualPeers,
@@ -109,7 +149,7 @@ public static class ApiEndpoints
                 changeVersion = watcher.ChangeVersion,
                 noticeAcknowledged = cfg.NoticeAcknowledged,
                 authorUrl = AuthorHomeUrl,
-                appVersion = RuntimeOptions.AppVersion
+                appVersion = runtimeOptions.EffectiveVersion
             });
         });
 
@@ -125,15 +165,93 @@ public static class ApiEndpoints
             return Results.Ok(new { url = AuthorHomeUrl });
         });
 
+        app.MapPost("/api/local/open-releases", () =>
+        {
+            MainWindow.OpenUrl(ReleasesPageUrl);
+            return Results.Ok(new { url = ReleasesPageUrl });
+        });
+
+        app.MapGet("/api/local/check-update", async (RuntimeOptions runtimeOptions, CancellationToken ct) =>
+        {
+            var currentVer = runtimeOptions.EffectiveVersion;
+            try
+            {
+                using var resp = await UpdateCheckClient.GetAsync(GitHubLatestApiUrl, ct);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    return Results.Ok(new
+                    {
+                        currentVersion = currentVer,
+                        latestVersion = string.Empty,
+                        hasUpdate = false,
+                        releaseUrl = ReleasesPageUrl,
+                        publishedAt = string.Empty,
+                        error = $"GitHub API 返回 HTTP {(int)resp.StatusCode}"
+                    });
+                }
+
+                await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+                var root = doc.RootElement;
+
+                var tag = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? string.Empty : string.Empty;
+                var latestVer = tag.Trim().TrimStart('v', 'V');
+                var htmlUrl = root.TryGetProperty("html_url", out var urlProp) ? urlProp.GetString() : null;
+                var publishedAt = root.TryGetProperty("published_at", out var pubProp) ? pubProp.GetString() ?? string.Empty : string.Empty;
+
+                return Results.Ok(new
+                {
+                    currentVersion = currentVer,
+                    latestVersion = latestVer,
+                    hasUpdate = IsVersionNewer(latestVer, currentVer),
+                    releaseUrl = string.IsNullOrWhiteSpace(htmlUrl) ? ReleasesPageUrl : htmlUrl,
+                    publishedAt,
+                    error = (string?)null
+                });
+            }
+            catch (Exception ex)
+            {
+                return Results.Ok(new
+                {
+                    currentVersion = currentVer,
+                    latestVersion = string.Empty,
+                    hasUpdate = false,
+                    releaseUrl = ReleasesPageUrl,
+                    publishedAt = string.Empty,
+                    error = $"检查更新失败：{ex.Message}"
+                });
+            }
+        });
+
+        app.MapGet("/api/local/history", (ConfigStore configStore) =>
+        {
+            return Results.Ok(configStore.GetHistory());
+        });
+
+        app.MapDelete("/api/local/history", (ConfigStore configStore) =>
+        {
+            configStore.ClearHistory();
+            return Results.Ok(new { success = true });
+        });
+
         app.MapPut("/api/local/settings", (SettingsUpdateDto dto, ConfigStore configStore) =>
         {
-            var updated = configStore.UpdateSettings(dto.DeviceName, dto.PairCode, dto.MaxBackupsPerGame);
-            return Results.Ok(new
+            try
             {
-                deviceName = updated.DeviceName,
-                pairCode = updated.PairCode,
-                maxBackupsPerGame = updated.MaxBackupsPerGame
-            });
+                var updated = configStore.UpdateSettings(dto.DeviceName, dto.PairCode, dto.MaxBackupsPerGame, dto.CustomBackupDir);
+                return Results.Ok(new
+                {
+                    deviceName = updated.DeviceName,
+                    pairCode = updated.PairCode,
+                    maxBackupsPerGame = updated.MaxBackupsPerGame,
+                    customBackupDir = updated.CustomBackupDir,
+                    effectiveBackupDir = configStore.BackupsRootDir
+                });
+            }
+            catch (Exception ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         });
 
         app.MapPost("/api/local/peers/manual", (ManualPeerDto dto, ConfigStore configStore) =>
@@ -165,11 +283,12 @@ public static class ApiEndpoints
             return Results.Ok(games);
         });
 
-        app.MapPost("/api/local/games", (GameEntry dto, ConfigStore configStore, SnapshotService snapshotService) =>
+        app.MapPost("/api/local/games", (GameEntry dto, ConfigStore configStore, SnapshotService snapshotService, SyncService syncService) =>
         {
             try
             {
                 var added = configStore.AddGame(dto);
+                syncService.NotifyAllOnlinePeersInBackground("games_updated");
                 return Results.Ok(new { game = added, snapshot = snapshotService.CaptureSnapshot(added) });
             }
             catch (Exception ex)
@@ -178,13 +297,14 @@ public static class ApiEndpoints
             }
         });
 
-        app.MapPut("/api/local/games/{id}", (string id, GameEntry dto, ConfigStore configStore, SnapshotService snapshotService, CoverService coverService) =>
+        app.MapPut("/api/local/games/{id}", (string id, GameEntry dto, ConfigStore configStore, SnapshotService snapshotService, CoverService coverService, SyncService syncService) =>
         {
             try
             {
                 var updated = configStore.UpdateGame(id, dto);
                 coverService.RenameCoverIfNeeded(id);
                 var refreshed = configStore.FindGameById(id) ?? updated;
+                syncService.NotifyAllOnlinePeersInBackground("games_updated");
                 return Results.Ok(new { game = refreshed, snapshot = snapshotService.CaptureSnapshot(refreshed) });
             }
             catch (KeyNotFoundException ex)
@@ -197,12 +317,16 @@ public static class ApiEndpoints
             }
         });
 
-        app.MapDelete("/api/local/games/{id}", (string id, ConfigStore configStore, CoverService coverService) =>
+        app.MapDelete("/api/local/games/{id}", (string id, ConfigStore configStore, CoverService coverService, SyncService syncService) =>
         {
             coverService.ClearCover(id);
-            return configStore.DeleteGame(id)
-                ? Results.Ok(new { success = true })
-                : Results.NotFound(new { error = "未找到该游戏配置" });
+            if (!configStore.DeleteGame(id))
+            {
+                return Results.NotFound(new { error = "未找到该游戏配置" });
+            }
+
+            syncService.NotifyAllOnlinePeersInBackground("games_updated");
+            return Results.Ok(new { success = true });
         });
 
         app.MapPost("/api/local/pick-image", (PickPathRequest? req) =>
@@ -523,8 +647,199 @@ public static class ApiEndpoints
         {
             try
             {
-                var imported = await syncService.ImportGamesFromPeerAsync(dto.Host.Trim(), dto.Port > 0 ? dto.Port : 19527, ct);
+                var host = dto.Host.Trim();
+                var port = dto.Port > 0 ? dto.Port : 19527;
+                var imported = await syncService.ImportGamesFromPeerAsync(host, port, ct);
+                if (imported.Count > 0)
+                {
+                    await syncService.NotifyPeerChangeAsync(host, port, "pair_updated", ct);
+                }
                 return Results.Ok(new { importedCount = imported.Count, imported });
+            }
+            catch (Exception ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        app.MapPost("/api/local/pair/validate", async (
+            PairValidateDto dto,
+            ConfigStore configStore,
+            SnapshotService snapshotService,
+            SyncService syncService,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var (_, remoteGame) = await syncService.FindRemoteGameAsync(
+                    dto.Host.Trim(),
+                    dto.Port > 0 ? dto.Port : 19527,
+                    dto.RemoteSyncKey,
+                    dto.RemoteGameName,
+                    ct);
+
+                PathMatchValidationResult validation;
+                if (string.Equals(dto.Action, "merge", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.IsNullOrWhiteSpace(dto.LocalGameId))
+                    {
+                        return Results.BadRequest(new { error = "请选择要合并的本机游戏" });
+                    }
+
+                    var localGame = configStore.FindGameById(dto.LocalGameId);
+                    if (localGame is null)
+                    {
+                        return Results.NotFound(new { error = "未找到指定的本机游戏配置" });
+                    }
+
+                    if (!localGame.Mode.Equals(remoteGame.Mode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        validation = new PathMatchValidationResult
+                        {
+                            Matched = false,
+                            Level = "mismatch",
+                            Reason = $"存档模式不匹配：本机「{localGame.Name}」是{(localGame.Mode == "file" ? "单文件" : "文件夹")}模式，而对方「{remoteGame.Name}」是{(remoteGame.Mode == "file" ? "单文件" : "文件夹")}模式，无法合并",
+                            ResolvedLocalPath = PathHelper.ExpandPath(localGame.Path),
+                            RemoteFileCount = remoteGame.Snapshot.FileCount,
+                            RemoteTotalBytes = remoteGame.Snapshot.TotalBytes,
+                            RemoteSampleFiles = remoteGame.Snapshot.Files.Select(f => f.RelativePath).Take(6).ToList()
+                        };
+                    }
+                    else
+                    {
+                        validation = snapshotService.ValidatePathMatch(
+                            localGame.Mode,
+                            localGame.Path,
+                            localGame.IncludePatterns,
+                            localGame.ExcludePatterns,
+                            remoteGame.Snapshot);
+                    }
+                }
+                else
+                {
+                    validation = snapshotService.ValidatePathMatch(
+                        dto.Mode ?? remoteGame.Mode,
+                        dto.LocalPath ?? string.Empty,
+                        dto.IncludePatterns ?? remoteGame.IncludePatterns,
+                        dto.ExcludePatterns ?? remoteGame.ExcludePatterns,
+                        remoteGame.Snapshot);
+                }
+
+                return Results.Ok(validation);
+            }
+            catch (Exception ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        app.MapPost("/api/local/pair/apply", async (
+            PairApplyDto dto,
+            ConfigStore configStore,
+            SnapshotService snapshotService,
+            SyncService syncService,
+            CoverService coverService,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var host = dto.Host.Trim();
+                var port = dto.Port > 0 ? dto.Port : 19527;
+                var (_, remoteGame) = await syncService.FindRemoteGameAsync(
+                    host,
+                    port,
+                    dto.RemoteSyncKey,
+                    dto.RemoteGameName,
+                    ct);
+
+                if (string.IsNullOrWhiteSpace(remoteGame.SyncKey))
+                {
+                    return Results.BadRequest(new { error = "对方游戏缺少配对标识，请先升级两端软件到最新版本" });
+                }
+
+                if (string.Equals(dto.Action, "merge", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.IsNullOrWhiteSpace(dto.LocalGameId))
+                    {
+                        return Results.BadRequest(new { error = "请选择要合并的本机游戏" });
+                    }
+
+                    var localGame = configStore.FindGameById(dto.LocalGameId);
+                    if (localGame is null)
+                    {
+                        return Results.NotFound(new { error = "未找到指定的本机游戏配置" });
+                    }
+
+                    if (!localGame.Mode.Equals(remoteGame.Mode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var modeErr = $"存档模式不匹配：本机「{localGame.Name}」是{(localGame.Mode == "file" ? "单文件" : "文件夹")}模式，对方是{(remoteGame.Mode == "file" ? "单文件" : "文件夹")}模式，已拦截合并";
+                        return Results.BadRequest(new
+                        {
+                            error = modeErr,
+                            validation = new PathMatchValidationResult { Matched = false, Level = "mismatch", Reason = modeErr }
+                        });
+                    }
+
+                    var validation = snapshotService.ValidatePathMatch(
+                        localGame.Mode,
+                        localGame.Path,
+                        localGame.IncludePatterns,
+                        localGame.ExcludePatterns,
+                        remoteGame.Snapshot);
+
+                    if (!validation.Matched)
+                    {
+                        return Results.BadRequest(new { error = validation.Reason, validation });
+                    }
+
+                    var merged = configStore.SetGameSyncKey(localGame.Id, remoteGame.SyncKey);
+                    if (coverService.GetCoverFile(merged) is null && remoteGame.HasCover)
+                    {
+                        _ = await syncService.TryPullCoverForGameAsync(host, port, remoteGame.Name, remoteGame.SyncKey, merged.Id, ct);
+                    }
+
+                    var refreshed = configStore.FindGameById(merged.Id) ?? merged;
+                    await syncService.NotifyPeerChangeAsync(host, port, "pair_updated", ct);
+                    return Results.Ok(new { success = true, game = refreshed, validation });
+                }
+                else
+                {
+                    var effectiveMode = string.IsNullOrWhiteSpace(dto.Mode) ? remoteGame.Mode : dto.Mode;
+                    var effectiveIncludes = dto.IncludePatterns ?? remoteGame.IncludePatterns;
+                    var effectiveExcludes = dto.ExcludePatterns ?? remoteGame.ExcludePatterns;
+
+                    var validation = snapshotService.ValidatePathMatch(
+                        effectiveMode,
+                        dto.LocalPath ?? string.Empty,
+                        effectiveIncludes,
+                        effectiveExcludes,
+                        remoteGame.Snapshot);
+
+                    if (!validation.Matched)
+                    {
+                        return Results.BadRequest(new { error = validation.Reason, validation });
+                    }
+
+                    var added = configStore.AddGame(new GameEntry
+                    {
+                        SyncKey = remoteGame.SyncKey,
+                        Name = string.IsNullOrWhiteSpace(dto.LocalName) ? remoteGame.Name : dto.LocalName.Trim(),
+                        Mode = effectiveMode,
+                        Path = (dto.LocalPath ?? string.Empty).Trim(),
+                        IncludePatterns = effectiveIncludes?.ToList() ?? [],
+                        ExcludePatterns = effectiveExcludes?.ToList() ?? ["*.tmp", "*.log", "*.bak", "Thumbs.db", "desktop.ini"],
+                        ProcessName = string.IsNullOrWhiteSpace(dto.ProcessName) ? remoteGame.ProcessName : dto.ProcessName.Trim()
+                    });
+
+                    if (remoteGame.HasCover)
+                    {
+                        _ = await syncService.TryPullCoverForGameAsync(host, port, remoteGame.Name, remoteGame.SyncKey, added.Id, ct);
+                    }
+
+                    var refreshed = configStore.FindGameById(added.Id) ?? added;
+                    await syncService.NotifyPeerChangeAsync(host, port, "pair_updated", ct);
+                    return Results.Ok(new { success = true, game = refreshed, validation });
+                }
             }
             catch (Exception ex)
             {
@@ -543,7 +858,7 @@ public static class ApiEndpoints
             return Results.Ok(backupService.ListBackups(game));
         });
 
-        app.MapPost("/api/local/backups/{gameId}/create", (string gameId, ConfigStore configStore, BackupService backupService) =>
+        app.MapPost("/api/local/backups/{gameId}/create", async (HttpContext ctx, string gameId, ConfigStore configStore, BackupService backupService) =>
         {
             var game = configStore.FindGameById(gameId);
             if (game is null)
@@ -551,13 +866,44 @@ public static class ApiEndpoints
                 return Results.NotFound(new { error = "未找到该游戏配置" });
             }
 
+            string? note = null;
             try
             {
-                var entry = backupService.CreateBackup(game, "manual");
+                if (ctx.Request.ContentLength is null or > 0)
+                {
+                    using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+                    var rawBody = await reader.ReadToEndAsync();
+                    if (!string.IsNullOrWhiteSpace(rawBody))
+                    {
+                        var dto = JsonSerializer.Deserialize<CreateBackupDto>(rawBody, new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+                        note = dto?.Note;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                var entry = backupService.CreateBackup(game, "manual", note);
                 if (entry is null)
                 {
                     return Results.BadRequest(new { error = "当前目录没有可备份的存档文件" });
                 }
+
+                configStore.AddHistoryEntry(new SyncHistoryEntry
+                {
+                    GameName = game.Name,
+                    Action = "backup",
+                    PeerName = "本机",
+                    Success = true,
+                    Message = string.IsNullOrWhiteSpace(entry.Note) ? "创建手动备份" : $"创建手动备份：{entry.Note}",
+                    BackupFile = entry.FileName
+                });
                 return Results.Ok(entry);
             }
             catch (Exception ex)
@@ -571,7 +917,8 @@ public static class ApiEndpoints
             RestoreBackupDto dto,
             ConfigStore configStore,
             BackupService backupService,
-            ArchiveService archiveService) =>
+            ArchiveService archiveService,
+            SyncService syncService) =>
         {
             var game = configStore.FindGameById(gameId);
             if (game is null)
@@ -581,11 +928,29 @@ public static class ApiEndpoints
 
             try
             {
-                var manifest = await backupService.RestoreBackupAsync(game, dto.FileName, archiveService);
+                var (manifest, preBackupFile) = await backupService.RestoreBackupAsync(game, dto.FileName, archiveService);
+                configStore.AddHistoryEntry(new SyncHistoryEntry
+                {
+                    GameName = game.Name,
+                    Action = "restore",
+                    PeerName = "本机",
+                    Success = true,
+                    Message = $"已从备份「{dto.FileName}」还原",
+                    BackupFile = preBackupFile ?? string.Empty
+                });
+                syncService.NotifyAllOnlinePeersInBackground("save_updated");
                 return Results.Ok(new { success = true, contentHash = manifest.ContentHash, fileCount = manifest.Files.Count });
             }
             catch (Exception ex)
             {
+                configStore.AddHistoryEntry(new SyncHistoryEntry
+                {
+                    GameName = game.Name,
+                    Action = "restore",
+                    PeerName = "本机",
+                    Success = false,
+                    Message = ex.Message
+                });
                 return Results.BadRequest(new { error = ex.Message });
             }
         });
@@ -617,7 +982,7 @@ public static class ApiEndpoints
 
         // ---------------- LAN Peer APIs ----------------
 
-        app.MapGet("/api/peer/ping", (ConfigStore configStore) =>
+        app.MapGet("/api/peer/ping", (ConfigStore configStore, RuntimeOptions runtimeOptions) =>
         {
             var cfg = configStore.GetConfigSnapshot();
             return Results.Ok(new PeerOverviewDto
@@ -625,12 +990,12 @@ public static class ApiEndpoints
                 DeviceId = cfg.DeviceId,
                 DeviceName = cfg.DeviceName,
                 Port = cfg.Port,
-                AppVersion = RuntimeOptions.AppVersion,
+                AppVersion = runtimeOptions.EffectiveVersion,
                 UtcNow = DateTime.UtcNow
             });
         });
 
-        app.MapGet("/api/peer/overview", (ConfigStore configStore, SnapshotService snapshotService, CoverService coverService) =>
+        app.MapGet("/api/peer/overview", (ConfigStore configStore, SnapshotService snapshotService, CoverService coverService, RuntimeOptions runtimeOptions) =>
         {
             var cfg = configStore.GetConfigSnapshot();
             var games = cfg.Games.Select(g =>
@@ -639,9 +1004,11 @@ public static class ApiEndpoints
                 return new PeerGameDto
                 {
                     Id = g.Id,
+                    SyncKey = g.SyncKey,
                     Name = g.Name,
                     Mode = g.Mode,
                     RawPath = g.Path,
+                    IncludePatterns = g.IncludePatterns,
                     ExcludePatterns = g.ExcludePatterns,
                     ProcessName = g.ProcessName,
                     Snapshot = snapshotService.CaptureSnapshot(g),
@@ -655,7 +1022,7 @@ public static class ApiEndpoints
                 DeviceId = cfg.DeviceId,
                 DeviceName = cfg.DeviceName,
                 Port = cfg.Port,
-                AppVersion = RuntimeOptions.AppVersion,
+                AppVersion = runtimeOptions.EffectiveVersion,
                 UtcNow = DateTime.UtcNow,
                 Games = games
             });
@@ -670,7 +1037,8 @@ public static class ApiEndpoints
             CancellationToken ct) =>
         {
             var decodedName = Uri.UnescapeDataString(name);
-            var game = configStore.FindGameByName(decodedName);
+            var syncKey = ctx.Request.Headers["X-Game-Sync-Key"].FirstOrDefault();
+            var game = configStore.FindGameBySyncKeyOrName(syncKey, decodedName);
             if (game is null)
             {
                 return Results.NotFound(new { error = $"本机未配置游戏「{decodedName}」" });
@@ -710,15 +1078,29 @@ public static class ApiEndpoints
             CancellationToken ct) =>
         {
             var decodedName = Uri.UnescapeDataString(name);
-            var game = configStore.FindGameByName(decodedName);
+            var syncKey = ctx.Request.Headers["X-Game-Sync-Key"].FirstOrDefault();
+            var game = configStore.FindGameBySyncKeyOrName(syncKey, decodedName);
             if (game is null)
             {
                 return Results.NotFound(new { error = $"本机未配置游戏「{decodedName}」，请先在目标机器配置或导入游戏" });
             }
 
+            if (!string.IsNullOrWhiteSpace(syncKey) &&
+                !game.SyncKey.Equals(syncKey, StringComparison.OrdinalIgnoreCase) &&
+                string.CompareOrdinal(syncKey, game.SyncKey) < 0)
+            {
+                try
+                {
+                    game = configStore.SetGameSyncKey(game.Id, syncKey);
+                }
+                catch
+                {
+                }
+            }
+
             try
             {
-                var manifest = await archiveService.ApplyArchiveAsync(game, ctx.Request.Body, "pre_receive", backupService, snapshotService, ct);
+                var (manifest, preBackupFile) = await archiveService.ApplyArchiveAsync(game, ctx.Request.Body, "pre_receive", backupService, snapshotService, ct);
                 var cfg = configStore.GetConfigSnapshot();
                 var remoteDeviceId = ctx.Request.Headers["X-Device-Id"].FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(remoteDeviceId))
@@ -728,8 +1110,18 @@ public static class ApiEndpoints
 
                 if (!string.IsNullOrWhiteSpace(remoteDeviceId))
                 {
-                    configStore.SetSyncRecord(game.Name, remoteDeviceId, manifest.ContentHash, "receive");
+                    configStore.SetSyncRecord(game.Name, remoteDeviceId, manifest.ContentHash, "receive", game.SyncKey);
                 }
+
+                configStore.AddHistoryEntry(new SyncHistoryEntry
+                {
+                    GameName = game.Name,
+                    Action = "receive",
+                    PeerName = string.IsNullOrWhiteSpace(manifest.SourceDeviceName) ? (remoteDeviceId ?? "局域网设备") : manifest.SourceDeviceName,
+                    Success = true,
+                    Message = "已接收对方推送的存档（本机旧存档已自动备份）",
+                    BackupFile = preBackupFile ?? string.Empty
+                });
 
                 sessionWatch.NotifyDataChanged("save_updated");
 
@@ -742,34 +1134,95 @@ public static class ApiEndpoints
             }
             catch (Exception ex)
             {
+                configStore.AddHistoryEntry(new SyncHistoryEntry
+                {
+                    GameName = game.Name,
+                    Action = "receive",
+                    PeerName = "局域网设备",
+                    Success = false,
+                    Message = ex.Message
+                });
                 return Results.BadRequest(new { error = ex.Message });
             }
         });
 
         app.MapPost("/api/peer/games/{name}/ack-sync", (
             string name,
+            HttpContext ctx,
             SyncService.AckSyncRequest dto,
             ConfigStore configStore) =>
         {
             var decodedName = Uri.UnescapeDataString(name);
-            var game = configStore.FindGameByName(decodedName);
+            var syncKey = !string.IsNullOrWhiteSpace(dto.SyncKey)
+                ? dto.SyncKey
+                : ctx.Request.Headers["X-Game-Sync-Key"].FirstOrDefault();
+            var game = configStore.FindGameBySyncKeyOrName(syncKey, decodedName);
             if (game is null)
             {
                 return Results.NotFound(new { error = $"本机未配置游戏「{decodedName}」" });
             }
 
-            if (!string.IsNullOrWhiteSpace(dto.DeviceId) && !string.IsNullOrWhiteSpace(dto.ContentHash))
+            if (!string.IsNullOrWhiteSpace(syncKey) &&
+                !game.SyncKey.Equals(syncKey, StringComparison.OrdinalIgnoreCase) &&
+                string.CompareOrdinal(syncKey, game.SyncKey) < 0)
             {
-                configStore.SetSyncRecord(game.Name, dto.DeviceId, dto.ContentHash, dto.Direction);
+                try
+                {
+                    game = configStore.SetGameSyncKey(game.Id, syncKey);
+                }
+                catch
+                {
+                }
             }
 
+            if (!string.IsNullOrWhiteSpace(dto.DeviceId) && !string.IsNullOrWhiteSpace(dto.ContentHash))
+            {
+                configStore.SetSyncRecord(game.Name, dto.DeviceId, dto.ContentHash, dto.Direction, game.SyncKey);
+            }
+
+            sessionWatch.NotifyDataChanged("save_updated");
+            return Results.Ok(new { success = true });
+        });
+
+        app.MapPost("/api/peer/notify-change", async (HttpContext ctx) =>
+        {
+            var reason = "games_updated";
+            try
+            {
+                if (ctx.Request.ContentLength is null or > 0)
+                {
+                    using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+                    var body = await reader.ReadToEndAsync();
+                    if (!string.IsNullOrWhiteSpace(body))
+                    {
+                        var dto = JsonSerializer.Deserialize<PeerNotifyDto>(body, new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+                        if (!string.IsNullOrWhiteSpace(dto?.Reason))
+                        {
+                            var normalized = dto.Reason.Trim();
+                            if (normalized is "pair_updated" or "games_updated" or "save_updated" or "cover_updated")
+                            {
+                                reason = normalized;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            sessionWatch.NotifyDataChanged(reason);
             return Results.Ok(new { success = true });
         });
 
         app.MapGet("/api/peer/games/{name}/cover", (string name, HttpContext ctx, ConfigStore configStore, CoverService coverService) =>
         {
             var decodedName = Uri.UnescapeDataString(name);
-            var game = configStore.FindGameByName(decodedName);
+            var syncKey = ctx.Request.Headers["X-Game-Sync-Key"].FirstOrDefault();
+            var game = configStore.FindGameBySyncKeyOrName(syncKey, decodedName);
             if (game is null)
             {
                 return Results.NotFound(new { error = $"本机未配置游戏「{decodedName}」" });
@@ -793,7 +1246,8 @@ public static class ApiEndpoints
             CancellationToken ct) =>
         {
             var decodedName = Uri.UnescapeDataString(name);
-            var game = configStore.FindGameByName(decodedName);
+            var syncKey = ctx.Request.Headers["X-Game-Sync-Key"].FirstOrDefault();
+            var game = configStore.FindGameBySyncKeyOrName(syncKey, decodedName);
             if (game is null)
             {
                 return Results.NotFound(new { error = $"本机未配置游戏「{decodedName}」，请先导入或添加游戏" });
@@ -841,11 +1295,49 @@ public static class ApiEndpoints
         return CryptographicOperations.FixedTimeEquals(bytesA, bytesB);
     }
 
+    private static bool IsVersionNewer(string latest, string current)
+    {
+        var lParts = ParseVersionSegments(latest);
+        var cParts = ParseVersionSegments(current);
+        var max = Math.Max(lParts.Length, cParts.Length);
+        for (var i = 0; i < max; i++)
+        {
+            var l = i < lParts.Length ? lParts[i] : 0;
+            var c = i < cParts.Length ? cParts[i] : 0;
+            if (l > c) return true;
+            if (l < c) return false;
+        }
+        return false;
+    }
+
+    private static int[] ParseVersionSegments(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return [];
+        }
+
+        var core = version.Trim().TrimStart('v', 'V').Split('-', '+')[0];
+        var parts = core.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        var result = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            _ = int.TryParse(parts[i], out result[i]);
+        }
+        return result;
+    }
+
     public sealed class SettingsUpdateDto
     {
         public string? DeviceName { get; set; }
         public string? PairCode { get; set; }
         public int? MaxBackupsPerGame { get; set; }
+        public string? CustomBackupDir { get; set; }
+    }
+
+    public sealed class CreateBackupDto
+    {
+        public string? Note { get; set; }
     }
 
     public sealed class ManualPeerDto
@@ -879,5 +1371,40 @@ public static class ApiEndpoints
     public sealed class CoverFromPathDto
     {
         public string FilePath { get; set; } = string.Empty;
+    }
+
+    public sealed class PairValidateDto
+    {
+        public string Host { get; set; } = string.Empty;
+        public int Port { get; set; } = 19527;
+        public string? RemoteSyncKey { get; set; }
+        public string? RemoteGameName { get; set; }
+        public string Action { get; set; } = "create"; // "create" or "merge"
+        public string? LocalGameId { get; set; }
+        public string? Mode { get; set; }
+        public string? LocalPath { get; set; }
+        public List<string>? IncludePatterns { get; set; }
+        public List<string>? ExcludePatterns { get; set; }
+    }
+
+    public sealed class PeerNotifyDto
+    {
+        public string? Reason { get; set; }
+    }
+
+    public sealed class PairApplyDto
+    {
+        public string Host { get; set; } = string.Empty;
+        public int Port { get; set; } = 19527;
+        public string? RemoteSyncKey { get; set; }
+        public string? RemoteGameName { get; set; }
+        public string Action { get; set; } = "create"; // "create" or "merge"
+        public string? LocalGameId { get; set; }
+        public string? LocalName { get; set; }
+        public string? Mode { get; set; }
+        public string? LocalPath { get; set; }
+        public List<string>? IncludePatterns { get; set; }
+        public List<string>? ExcludePatterns { get; set; }
+        public string? ProcessName { get; set; }
     }
 }

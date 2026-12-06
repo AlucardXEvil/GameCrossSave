@@ -15,11 +15,13 @@ public sealed class DiscoveryService : BackgroundService
     };
 
     private readonly ConfigStore _configStore;
+    private readonly RuntimeOptions _options;
     private readonly ConcurrentDictionary<string, PeerInfo> _discoveredPeers = new(StringComparer.OrdinalIgnoreCase);
 
-    public DiscoveryService(ConfigStore configStore)
+    public DiscoveryService(ConfigStore configStore, RuntimeOptions options)
     {
         _configStore = configStore;
+        _options = options;
     }
 
     public List<PeerInfo> GetDiscoveredPeers()
@@ -125,6 +127,7 @@ public sealed class DiscoveryService : BackgroundService
                         ip = ip.MapToIPv4();
                     }
 
+                    var remoteVer = string.IsNullOrWhiteSpace(beacon.AppVersion) ? "unknown" : beacon.AppVersion.Trim();
                     var peer = new PeerInfo
                     {
                         DeviceId = beacon.DeviceId,
@@ -134,7 +137,8 @@ public sealed class DiscoveryService : BackgroundService
                         IsManual = false,
                         Online = true,
                         LastSeenUtc = DateTime.UtcNow,
-                        AppVersion = string.IsNullOrWhiteSpace(beacon.AppVersion) ? "1.0.0" : beacon.AppVersion
+                        AppVersion = remoteVer,
+                        VersionCompatible = string.Equals(remoteVer, _options.EffectiveVersion, StringComparison.OrdinalIgnoreCase)
                     };
 
                     _discoveredPeers[beacon.DeviceId] = peer;
@@ -167,7 +171,7 @@ public sealed class DiscoveryService : BackgroundService
                     DeviceId = cfg.DeviceId,
                     DeviceName = cfg.DeviceName,
                     Port = cfg.Port,
-                    AppVersion = RuntimeOptions.AppVersion
+                    AppVersion = _options.EffectiveVersion
                 };
 
                 var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(beacon, JsonOptions));

@@ -13,9 +13,11 @@ public sealed class ConfigStore
     private readonly string _dataDir;
     private readonly string _configPath;
     private readonly string _syncStatePath;
+    private readonly string _historyPath;
     private readonly object _lock = new();
     private AppConfig _config;
     private SyncStateStore _syncState;
+    private List<SyncHistoryEntry> _history;
 
     public ConfigStore(RuntimeOptions options)
     {
@@ -23,6 +25,7 @@ public sealed class ConfigStore
         Directory.CreateDirectory(_dataDir);
         _configPath = Path.Combine(_dataDir, "config.json");
         _syncStatePath = Path.Combine(_dataDir, "sync_state.json");
+        _historyPath = Path.Combine(_dataDir, "sync_history.json");
 
         _config = LoadConfigFromDisk();
         var changed = false;
@@ -75,16 +78,41 @@ public sealed class ConfigStore
             changed = true;
         }
 
+        foreach (var game in _config.Games)
+        {
+            if (string.IsNullOrWhiteSpace(game.SyncKey))
+            {
+                game.SyncKey = Guid.NewGuid().ToString("N");
+                changed = true;
+            }
+        }
+
         if (changed || !File.Exists(_configPath))
         {
             SaveJsonAtomic(_configPath, _config);
         }
 
         _syncState = LoadSyncStateFromDisk();
+        _history = LoadHistoryFromDisk();
     }
 
     public string DataDir => _dataDir;
-    public string BackupsRootDir => Path.Combine(_dataDir, "backups");
+    public string BackupsRootDir
+    {
+        get
+        {
+            string? custom;
+            lock (_lock)
+            {
+                custom = _config.CustomBackupDir;
+            }
+            if (!string.IsNullOrWhiteSpace(custom))
+            {
+                return PathHelper.ExpandPath(custom);
+            }
+            return Path.Combine(_dataDir, "backups");
+        }
+    }
     public string CoversRootDir => Path.Combine(_dataDir, "covers");
     public string StagingRootDir => Path.Combine(_dataDir, ".staging");
 
@@ -97,7 +125,7 @@ public sealed class ConfigStore
         }
     }
 
-    public AppConfig UpdateSettings(string? deviceName, string? pairCode, int? maxBackupsPerGame)
+    public AppConfig UpdateSettings(string? deviceName, string? pairCode, int? maxBackupsPerGame, string? customBackupDir = null)
     {
         lock (_lock)
         {
@@ -114,6 +142,16 @@ public sealed class ConfigStore
             if (maxBackupsPerGame is >= 1 and <= 500)
             {
                 _config.MaxBackupsPerGame = maxBackupsPerGame.Value;
+            }
+
+            if (customBackupDir is not null)
+            {
+                var trimmedDir = customBackupDir.Trim();
+                if (!string.IsNullOrEmpty(trimmedDir))
+                {
+                    _ = PathHelper.ExpandPath(trimmedDir);
+                }
+                _config.CustomBackupDir = trimmedDir;
             }
 
             SaveJsonAtomic(_configPath, _config);
@@ -160,6 +198,65 @@ public sealed class ConfigStore
         }
     }
 
+    public GameEntry? FindGameBySyncKey(string? syncKey)
+    {
+        if (string.IsNullOrWhiteSpace(syncKey))
+        {
+            return null;
+        }
+
+        var key = syncKey.Trim();
+        lock (_lock)
+        {
+            var found = _config.Games.FirstOrDefault(g =>
+                !string.IsNullOrWhiteSpace(g.SyncKey) &&
+                g.SyncKey.Trim().Equals(key, StringComparison.OrdinalIgnoreCase));
+            return found is null ? null : CloneGame(found);
+        }
+    }
+
+    public GameEntry? FindGameBySyncKeyOrName(string? syncKey, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(syncKey))
+        {
+            var bySync = FindGameBySyncKey(syncKey);
+            if (bySync is not null)
+            {
+                return bySync;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? null : FindGameByName(name);
+    }
+
+    public GameEntry SetGameSyncKey(string id, string newSyncKey)
+    {
+        var trimmed = newSyncKey?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            throw new InvalidOperationException("配对标识不能为空");
+        }
+
+        lock (_lock)
+        {
+            var existing = _config.Games.FirstOrDefault(g => g.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException("未找到指定的游戏配置");
+
+            var dup = _config.Games.FirstOrDefault(g =>
+                !g.Id.Equals(id, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(g.SyncKey) &&
+                g.SyncKey.Trim().Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+            if (dup is not null)
+            {
+                throw new InvalidOperationException($"本机已有游戏「{dup.Name}」绑定了相同的配对标识");
+            }
+
+            existing.SyncKey = trimmed;
+            SaveJsonAtomic(_configPath, _config);
+            return CloneGame(existing);
+        }
+    }
+
     public GameEntry AddGame(GameEntry input)
     {
         lock (_lock)
@@ -180,13 +277,24 @@ public sealed class ConfigStore
                 throw new InvalidOperationException($"已存在同名游戏「{trimmedName}」");
             }
 
+            var syncKey = string.IsNullOrWhiteSpace(input.SyncKey) ? Guid.NewGuid().ToString("N") : input.SyncKey.Trim();
+            var dupSync = _config.Games.FirstOrDefault(g =>
+                !string.IsNullOrWhiteSpace(g.SyncKey) &&
+                g.SyncKey.Trim().Equals(syncKey, StringComparison.OrdinalIgnoreCase));
+            if (dupSync is not null)
+            {
+                throw new InvalidOperationException($"本机已有游戏「{dupSync.Name}」绑定了相同的配对标识");
+            }
+
             var mode = NormalizeMode(input.Mode);
             var entry = new GameEntry
             {
                 Id = string.IsNullOrWhiteSpace(input.Id) ? Guid.NewGuid().ToString("N") : input.Id.Trim(),
+                SyncKey = syncKey,
                 Name = trimmedName,
                 Mode = mode,
                 Path = input.Path.Trim(),
+                IncludePatterns = NormalizeIncludes(input.IncludePatterns),
                 ExcludePatterns = NormalizeExcludes(input.ExcludePatterns),
                 ProcessName = input.ProcessName?.Trim() ?? string.Empty
             };
@@ -224,6 +332,7 @@ public sealed class ConfigStore
             existing.Name = trimmedName;
             existing.Mode = NormalizeMode(input.Mode);
             existing.Path = input.Path.Trim();
+            existing.IncludePatterns = NormalizeIncludes(input.IncludePatterns);
             existing.ExcludePatterns = NormalizeExcludes(input.ExcludePatterns);
             existing.ProcessName = input.ProcessName?.Trim() ?? string.Empty;
 
@@ -287,12 +396,24 @@ public sealed class ConfigStore
         }
     }
 
-    public SyncRecord? GetSyncRecord(string gameName, string peerDeviceId)
+    public SyncRecord? GetSyncRecord(string gameName, string peerDeviceId, string? syncKey = null)
     {
-        var key = SyncStateStore.MakeKey(gameName, peerDeviceId);
         lock (_lock)
         {
-            if (_syncState.Records.TryGetValue(key, out var rec))
+            SyncRecord? rec = null;
+            if (!string.IsNullOrWhiteSpace(syncKey))
+            {
+                var syncStateKey = SyncStateStore.MakeKey(syncKey, peerDeviceId);
+                _syncState.Records.TryGetValue(syncStateKey, out rec);
+            }
+
+            if (rec is null && !string.IsNullOrWhiteSpace(gameName))
+            {
+                var nameKey = SyncStateStore.MakeKey(gameName, peerDeviceId);
+                _syncState.Records.TryGetValue(nameKey, out rec);
+            }
+
+            if (rec is not null)
             {
                 return new SyncRecord
                 {
@@ -305,14 +426,15 @@ public sealed class ConfigStore
         }
     }
 
-    public void SetSyncRecord(string gameName, string peerDeviceId, string contentHash, string direction)
+    public void SetSyncRecord(string gameName, string peerDeviceId, string contentHash, string direction, string? syncKey = null)
     {
         if (string.IsNullOrWhiteSpace(peerDeviceId))
         {
             return;
         }
 
-        var key = SyncStateStore.MakeKey(gameName, peerDeviceId);
+        var idPart = !string.IsNullOrWhiteSpace(syncKey) ? syncKey : gameName;
+        var key = SyncStateStore.MakeKey(idPart, peerDeviceId);
         lock (_lock)
         {
             _syncState.Records[key] = new SyncRecord
@@ -322,6 +444,43 @@ public sealed class ConfigStore
                 LastDirection = direction
             };
             SaveJsonAtomic(_syncStatePath, _syncState);
+        }
+    }
+
+    public List<SyncHistoryEntry> GetHistory()
+    {
+        lock (_lock)
+        {
+            return _history.Select(CloneHistory).ToList();
+        }
+    }
+
+    public void AddHistoryEntry(SyncHistoryEntry entry)
+    {
+        lock (_lock)
+        {
+            var item = CloneHistory(entry);
+            if (item.TimestampUtc == default)
+            {
+                item.TimestampUtc = DateTime.UtcNow;
+            }
+
+            _history.Insert(0, item);
+            if (_history.Count > 50)
+            {
+                _history.RemoveRange(50, _history.Count - 50);
+            }
+
+            SaveJsonAtomic(_historyPath, _history);
+        }
+    }
+
+    public void ClearHistory()
+    {
+        lock (_lock)
+        {
+            _history.Clear();
+            SaveJsonAtomic(_historyPath, _history);
         }
     }
 
@@ -353,6 +512,11 @@ public sealed class ConfigStore
 
     private static string NormalizeMode(string? mode) =>
         string.Equals(mode?.Trim(), "file", StringComparison.OrdinalIgnoreCase) ? "file" : "folder";
+
+    private static List<string> NormalizeIncludes(List<string>? patterns) =>
+        patterns is null
+            ? []
+            : patterns.Select(p => p.Trim()).Where(p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     private static List<string> NormalizeExcludes(List<string>? patterns) =>
         patterns is null
@@ -397,6 +561,35 @@ public sealed class ConfigStore
         }
     }
 
+    private List<SyncHistoryEntry> LoadHistoryFromDisk()
+    {
+        if (!File.Exists(_historyPath))
+        {
+            return [];
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_historyPath);
+            return JsonSerializer.Deserialize<List<SyncHistoryEntry>>(json, JsonOptions) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private static SyncHistoryEntry CloneHistory(SyncHistoryEntry src) => new()
+    {
+        TimestampUtc = src.TimestampUtc,
+        GameName = src.GameName,
+        Action = src.Action,
+        PeerName = src.PeerName,
+        Success = src.Success,
+        Message = src.Message,
+        BackupFile = src.BackupFile
+    };
+
     private static AppConfig CloneConfig(AppConfig src) => new()
     {
         DeviceId = src.DeviceId,
@@ -406,6 +599,7 @@ public sealed class ConfigStore
         PairCode = src.PairCode,
         MaxBackupsPerGame = src.MaxBackupsPerGame,
         NoticeAcknowledged = src.NoticeAcknowledged,
+        CustomBackupDir = src.CustomBackupDir,
         Games = src.Games.Select(CloneGame).ToList(),
         ManualPeers = src.ManualPeers.ToList()
     };
@@ -413,10 +607,12 @@ public sealed class ConfigStore
     private static GameEntry CloneGame(GameEntry src) => new()
     {
         Id = src.Id,
+        SyncKey = src.SyncKey,
         Name = src.Name,
         Mode = src.Mode,
         Path = src.Path,
-        ExcludePatterns = src.ExcludePatterns.ToList(),
+        IncludePatterns = src.IncludePatterns?.ToList() ?? [],
+        ExcludePatterns = src.ExcludePatterns?.ToList() ?? [],
         ProcessName = src.ProcessName,
         CoverFile = src.CoverFile,
         CoverHash = src.CoverHash

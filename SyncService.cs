@@ -18,6 +18,7 @@ public sealed class SyncService
     private readonly ArchiveService _archiveService;
     private readonly DiscoveryService _discoveryService;
     private readonly CoverService _coverService;
+    private readonly RuntimeOptions _options;
     private readonly HttpClient _metaClient;
     private readonly HttpClient _transferClient;
 
@@ -27,7 +28,8 @@ public sealed class SyncService
         BackupService backupService,
         ArchiveService archiveService,
         DiscoveryService discoveryService,
-        CoverService coverService)
+        CoverService coverService,
+        RuntimeOptions options)
     {
         _configStore = configStore;
         _snapshotService = snapshotService;
@@ -35,6 +37,7 @@ public sealed class SyncService
         _archiveService = archiveService;
         _discoveryService = discoveryService;
         _coverService = coverService;
+        _options = options;
 
         var directHandler = new HttpClientHandler { UseProxy = false };
         _metaClient = new HttpClient(directHandler) { Timeout = TimeSpan.FromSeconds(10) };
@@ -95,6 +98,7 @@ public sealed class SyncService
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Add("X-App-Version", _options.EffectiveVersion);
             using var resp = await _metaClient.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
             {
@@ -104,11 +108,21 @@ public sealed class SyncService
                     Host = host,
                     Port = port,
                     Online = false,
+                    VersionCompatible = false,
                     Error = $"HTTP {(int)resp.StatusCode}"
                 };
             }
 
             var ping = await resp.Content.ReadFromJsonAsync<PeerOverviewDto>(JsonOptions, ct);
+            var headerVer = resp.Headers.TryGetValues("X-App-Version", out var hdrVals)
+                ? hdrVals.FirstOrDefault()?.Trim()
+                : null;
+            var remoteVer = string.IsNullOrWhiteSpace(ping?.AppVersion)
+                ? (string.IsNullOrWhiteSpace(headerVer) ? "unknown" : headerVer)
+                : ping.AppVersion.Trim();
+            var compatible = string.Equals(remoteVer, _options.EffectiveVersion, StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrWhiteSpace(headerVer) || string.Equals(headerVer, _options.EffectiveVersion, StringComparison.OrdinalIgnoreCase));
+
             return new PeerInfo
             {
                 DeviceId = ping?.DeviceId ?? string.Empty,
@@ -117,7 +131,8 @@ public sealed class SyncService
                 Port = port,
                 Online = true,
                 LastSeenUtc = DateTime.UtcNow,
-                AppVersion = ping?.AppVersion ?? "1.0.0"
+                AppVersion = remoteVer,
+                VersionCompatible = compatible
             };
         }
         catch (Exception ex)
@@ -128,76 +143,123 @@ public sealed class SyncService
                 Host = host,
                 Port = port,
                 Online = false,
+                VersionCompatible = false,
                 Error = ex.Message
             };
         }
+    }
+
+    private async Task<PeerInfo> EnsurePeerVersionMatchAsync(string host, int port, CancellationToken ct)
+    {
+        var peer = await ProbePeerAsync(host, port, ct);
+        if (!peer.Online)
+        {
+            throw new InvalidOperationException($"无法连接对方设备（{host}:{port}）：{peer.Error}");
+        }
+
+        if (!peer.VersionCompatible)
+        {
+            throw new InvalidOperationException(
+                $"软件版本不一致（本机 v{_options.EffectiveVersion}，对方 v{peer.AppVersion}），已禁止传输，请将两台设备更新到相同版本");
+        }
+
+        return peer;
     }
 
     public async Task<CompareResponse> CompareWithPeerAsync(string host, int port, CancellationToken ct = default)
     {
         var (overview, rttMs, clockOffsetSec) = await FetchPeerOverviewAsync(host, port, ct);
         var localGames = _configStore.GetGames();
-        var localByName = localGames.ToDictionary(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        var remoteByName = overview.Games.ToDictionary(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        var remoteGames = overview.Games;
 
-        var allNames = localByName.Keys
-            .Union(remoteByName.Keys, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var matchedLocalIndices = new HashSet<int>();
+        var matchedRemoteIndices = new HashSet<int>();
+        var pairs = new List<(GameEntry Local, PeerGameDto Remote)>();
+
+        // Pass 1: Match by SyncKey (supports different game names across devices).
+        for (var li = 0; li < localGames.Count; li++)
+        {
+            var lg = localGames[li];
+            if (string.IsNullOrWhiteSpace(lg.SyncKey)) continue;
+            for (var ri = 0; ri < remoteGames.Count; ri++)
+            {
+                if (matchedRemoteIndices.Contains(ri)) continue;
+                var rg = remoteGames[ri];
+                if (!string.IsNullOrWhiteSpace(rg.SyncKey) &&
+                    lg.SyncKey.Trim().Equals(rg.SyncKey.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedLocalIndices.Add(li);
+                    matchedRemoteIndices.Add(ri);
+                    pairs.Add((lg, rg));
+                    break;
+                }
+            }
+        }
+
+        // Pass 2: Fallback match by exact Name (offline same-name creation), deterministically unifying SyncKey.
+        for (var li = 0; li < localGames.Count; li++)
+        {
+            if (matchedLocalIndices.Contains(li)) continue;
+            var lg = localGames[li];
+            for (var ri = 0; ri < remoteGames.Count; ri++)
+            {
+                if (matchedRemoteIndices.Contains(ri)) continue;
+                var rg = remoteGames[ri];
+                if (lg.Name.Trim().Equals(rg.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrWhiteSpace(rg.SyncKey) &&
+                        !lg.SyncKey.Equals(rg.SyncKey, StringComparison.OrdinalIgnoreCase) &&
+                        string.CompareOrdinal(rg.SyncKey, lg.SyncKey) < 0)
+                    {
+                        try
+                        {
+                            lg = _configStore.SetGameSyncKey(lg.Id, rg.SyncKey);
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    matchedLocalIndices.Add(li);
+                    matchedRemoteIndices.Add(ri);
+                    pairs.Add((lg, rg));
+                    break;
+                }
+            }
+        }
+
+        var unmatchedLocals = new List<(GameEntry Game, SaveSnapshot Snap)>();
+        for (var li = 0; li < localGames.Count; li++)
+        {
+            if (!matchedLocalIndices.Contains(li))
+            {
+                var lg = localGames[li];
+                unmatchedLocals.Add((lg, _snapshotService.CaptureSnapshot(lg)));
+            }
+        }
 
         var items = new List<CompareItem>();
-        foreach (var name in allNames)
+        foreach (var (localGame, remoteGame) in pairs)
         {
-            localByName.TryGetValue(name, out var localGame);
-            remoteByName.TryGetValue(name, out var remoteGame);
-
-            if (localGame is null && remoteGame is not null)
-            {
-                items.Add(new CompareItem
-                {
-                    GameName = remoteGame.Name,
-                    RemotePath = remoteGame.RawPath,
-                    RemoteMode = remoteGame.Mode,
-                    RemoteSnapshot = remoteGame.Snapshot,
-                    Status = "remote_only_config",
-                    Reason = "对方已配置此游戏，点击右侧即可导入到本机",
-                    SuggestedAction = "import",
-                    RemoteCoverHash = remoteGame.HasCover ? remoteGame.CoverHash : string.Empty
-                });
-                continue;
-            }
-
-            if (localGame is not null && remoteGame is null)
-            {
-                var localSnapOnly = _snapshotService.CaptureSnapshot(localGame);
-                items.Add(new CompareItem
-                {
-                    GameName = localGame.Name,
-                    LocalGameId = localGame.Id,
-                    LocalPath = localGame.Path,
-                    LocalMode = localGame.Mode,
-                    LocalSnapshot = localSnapOnly,
-                    Status = "local_only_config",
-                    Reason = "对方尚未配置此游戏，请在对方设备点「从对方导入游戏配置」",
-                    SuggestedAction = "none",
-                    LocalCoverHash = _coverService.GetCoverFile(localGame) is not null ? localGame.CoverHash : string.Empty
-                });
-                continue;
-            }
-
-            var localSnap = _snapshotService.CaptureSnapshot(localGame!);
-            var remoteSnap = remoteGame!.Snapshot;
-            var record = _configStore.GetSyncRecord(localGame!.Name, overview.DeviceId);
+            var localSnap = _snapshotService.CaptureSnapshot(localGame);
+            var remoteSnap = remoteGame.Snapshot;
+            var effectiveSyncKey = !string.IsNullOrWhiteSpace(localGame.SyncKey) ? localGame.SyncKey : remoteGame.SyncKey;
+            var record = _configStore.GetSyncRecord(localGame.Name, overview.DeviceId, effectiveSyncKey);
 
             var (status, reason, suggested) = EvaluateStatus(localSnap, remoteSnap, record, clockOffsetSec);
             items.Add(new CompareItem
             {
+                SyncKey = effectiveSyncKey,
                 GameName = localGame.Name,
+                RemoteGameName = remoteGame.Name,
                 LocalGameId = localGame.Id,
                 LocalPath = localGame.Path,
                 LocalMode = localGame.Mode,
                 RemotePath = remoteGame.RawPath,
                 RemoteMode = remoteGame.Mode,
+                RemoteIncludePatterns = remoteGame.IncludePatterns?.ToList() ?? [],
+                RemoteExcludePatterns = remoteGame.ExcludePatterns?.ToList() ?? [],
+                RemoteProcessName = remoteGame.ProcessName,
                 LocalSnapshot = localSnap,
                 RemoteSnapshot = remoteSnap,
                 Status = status,
@@ -206,6 +268,92 @@ public sealed class SyncService
                 LastSyncedAtUtc = record?.LastSyncedAtUtc,
                 LocalCoverHash = _coverService.GetCoverFile(localGame) is not null ? localGame.CoverHash : string.Empty,
                 RemoteCoverHash = remoteGame.HasCover ? remoteGame.CoverHash : string.Empty
+            });
+        }
+
+        for (var ri = 0; ri < remoteGames.Count; ri++)
+        {
+            if (matchedRemoteIndices.Contains(ri)) continue;
+            var remoteGame = remoteGames[ri];
+
+            var remoteExistsLocally = false;
+            try
+            {
+                var expandedRemote = PathHelper.ExpandPath(remoteGame.RawPath);
+                if (!string.IsNullOrWhiteSpace(expandedRemote))
+                {
+                    remoteExistsLocally = string.Equals(remoteGame.Mode, "file", StringComparison.OrdinalIgnoreCase)
+                        ? File.Exists(expandedRemote)
+                        : Directory.Exists(expandedRemote);
+                }
+            }
+            catch
+            {
+            }
+
+            var item = new CompareItem
+            {
+                SyncKey = remoteGame.SyncKey,
+                GameName = remoteGame.Name,
+                RemoteGameName = remoteGame.Name,
+                RemotePath = remoteGame.RawPath,
+                RemoteMode = remoteGame.Mode,
+                RemotePathExistsLocally = remoteExistsLocally,
+                RemoteIncludePatterns = remoteGame.IncludePatterns?.ToList() ?? [],
+                RemoteExcludePatterns = remoteGame.ExcludePatterns?.ToList() ?? [],
+                RemoteProcessName = remoteGame.ProcessName,
+                RemoteSnapshot = remoteGame.Snapshot,
+                Status = "remote_only_config",
+                Reason = "对方已配置此游戏，可「配对 / 合并到本机」或一键导入",
+                SuggestedAction = "import",
+                RemoteCoverHash = remoteGame.HasCover ? remoteGame.CoverHash : string.Empty
+            };
+
+            // Read-only similarity hint against unmatched local games (never auto-merged).
+            if (remoteGame.Snapshot.Exists && remoteGame.Snapshot.FileCount > 0)
+            {
+                foreach (var (lg, localSnap) in unmatchedLocals)
+                {
+                    if (!lg.Mode.Equals(remoteGame.Mode, StringComparison.OrdinalIgnoreCase) ||
+                        !localSnap.Exists ||
+                        localSnap.FileCount == 0)
+                    {
+                        continue;
+                    }
+
+                    var check = _snapshotService.ValidatePathMatch(
+                        lg.Mode,
+                        lg.Path,
+                        lg.IncludePatterns,
+                        lg.ExcludePatterns,
+                        remoteGame.Snapshot);
+                    if (check.Matched && check.Level == "exact")
+                    {
+                        item.SuggestedLocalGameId = lg.Id;
+                        item.SuggestedLocalGameName = lg.Name;
+                        item.SuggestedMatchReason = check.Reason;
+                        break;
+                    }
+                }
+            }
+
+            items.Add(item);
+        }
+
+        foreach (var (localGame, localSnapOnly) in unmatchedLocals)
+        {
+            items.Add(new CompareItem
+            {
+                SyncKey = localGame.SyncKey,
+                GameName = localGame.Name,
+                LocalGameId = localGame.Id,
+                LocalPath = localGame.Path,
+                LocalMode = localGame.Mode,
+                LocalSnapshot = localSnapOnly,
+                Status = "local_only_config",
+                Reason = "对方尚未配置此游戏（若对方已用其他名称添加，可在对方「仅对方已配置」项中合并）",
+                SuggestedAction = "none",
+                LocalCoverHash = _coverService.GetCoverFile(localGame) is not null ? localGame.CoverHash : string.Empty
             });
         }
 
@@ -221,15 +369,71 @@ public sealed class SyncService
         };
     }
 
+    public async Task<(PeerOverviewDto Overview, PeerGameDto RemoteGame)> FindRemoteGameAsync(
+        string host,
+        int port,
+        string? remoteSyncKey,
+        string? remoteGameName,
+        CancellationToken ct = default)
+    {
+        var (overview, _, _) = await FetchPeerOverviewAsync(host, port, ct);
+        PeerGameDto? match = null;
+
+        if (!string.IsNullOrWhiteSpace(remoteSyncKey))
+        {
+            var key = remoteSyncKey.Trim();
+            match = overview.Games.FirstOrDefault(g =>
+                !string.IsNullOrWhiteSpace(g.SyncKey) &&
+                g.SyncKey.Trim().Equals(key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (match is null && !string.IsNullOrWhiteSpace(remoteGameName))
+        {
+            var name = remoteGameName.Trim();
+            match = overview.Games.FirstOrDefault(g => g.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (match is null)
+        {
+            throw new KeyNotFoundException($"对方设备未找到游戏「{remoteGameName ?? remoteSyncKey}」");
+        }
+
+        return (overview, match);
+    }
+
+    public async Task<bool> TryPullCoverForGameAsync(
+        string host,
+        int port,
+        string remoteGameName,
+        string remoteSyncKey,
+        string localGameId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var cfg = _configStore.GetConfigSnapshot();
+            await PullCoverFromPeerAsync(host, port, remoteGameName, remoteSyncKey, localGameId, cfg.PairCode, ct);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task<SyncActionResult> PushGameAsync(string host, int port, string gameName, CancellationToken ct = default)
     {
         var localGame = _configStore.FindGameByName(gameName)
             ?? throw new KeyNotFoundException($"本地未配置游戏「{gameName}」");
 
+        var peer = await EnsurePeerVersionMatchAsync(host, port, ct);
+        var peerLabel = string.IsNullOrWhiteSpace(peer.DeviceName) ? $"{host}:{port}" : peer.DeviceName;
+
         var cfg = _configStore.GetConfigSnapshot();
-        var tempZip = await _archiveService.PackGameToTempZipAsync(localGame, cfg, ct);
+        string? tempZip = null;
         try
         {
+            tempZip = await _archiveService.PackGameToTempZipAsync(localGame, cfg, ct);
             var localSnap = _snapshotService.CaptureSnapshot(localGame);
             var url = $"http://{host}:{port}/api/peer/games/{Uri.EscapeDataString(localGame.Name)}/upload";
 
@@ -240,6 +444,11 @@ public sealed class SyncService
             using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
             req.Headers.Add("X-Sync-Token", cfg.PairCode);
             req.Headers.Add("X-Device-Id", cfg.DeviceId);
+            req.Headers.Add("X-App-Version", _options.EffectiveVersion);
+            if (!string.IsNullOrWhiteSpace(localGame.SyncKey))
+            {
+                req.Headers.Add("X-Game-Sync-Key", localGame.SyncKey);
+            }
 
             using var resp = await _transferClient.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
@@ -251,23 +460,45 @@ public sealed class SyncService
             var payload = await resp.Content.ReadFromJsonAsync<UploadAckDto>(JsonOptions, ct);
             if (!string.IsNullOrWhiteSpace(payload?.DeviceId))
             {
-                _configStore.SetSyncRecord(localGame.Name, payload.DeviceId, localSnap.ContentHash, "push");
+                _configStore.SetSyncRecord(localGame.Name, payload.DeviceId, localSnap.ContentHash, "push", localGame.SyncKey);
             }
+
+            const string okMsg = "已推送到对方（对方旧存档已自动备份）";
+            _configStore.AddHistoryEntry(new SyncHistoryEntry
+            {
+                GameName = localGame.Name,
+                Action = "push",
+                PeerName = peerLabel,
+                Success = true,
+                Message = okMsg
+            });
 
             return new SyncActionResult
             {
                 GameName = localGame.Name,
                 Action = "push",
                 Success = true,
-                Message = "已推送到对方（对方旧存档已自动备份）",
+                Message = okMsg,
                 ContentHash = localSnap.ContentHash
             };
+        }
+        catch (Exception ex)
+        {
+            _configStore.AddHistoryEntry(new SyncHistoryEntry
+            {
+                GameName = localGame.Name,
+                Action = "push",
+                PeerName = peerLabel,
+                Success = false,
+                Message = ex.Message
+            });
+            throw;
         }
         finally
         {
             try
             {
-                if (File.Exists(tempZip))
+                if (!string.IsNullOrEmpty(tempZip) && File.Exists(tempZip))
                 {
                     File.Delete(tempZip);
                 }
@@ -283,58 +514,98 @@ public sealed class SyncService
         var localGame = _configStore.FindGameByName(gameName)
             ?? throw new KeyNotFoundException($"本地未配置游戏「{gameName}」");
 
+        var peer = await EnsurePeerVersionMatchAsync(host, port, ct);
+        var peerLabel = string.IsNullOrWhiteSpace(peer.DeviceName) ? $"{host}:{port}" : peer.DeviceName;
+
         var cfg = _configStore.GetConfigSnapshot();
         var url = $"http://{host}:{port}/api/peer/games/{Uri.EscapeDataString(localGame.Name)}/download";
 
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Add("X-Sync-Token", cfg.PairCode);
-        req.Headers.Add("X-Device-Id", cfg.DeviceId);
-
-        using var resp = await _transferClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-        if (!resp.IsSuccessStatusCode)
-        {
-            var errMsg = await ReadErrorMessageAsync(resp, ct);
-            throw new InvalidOperationException(errMsg);
-        }
-
-        var peerDeviceId = resp.Headers.TryGetValues("X-Device-Id", out var ids) ? ids.FirstOrDefault() ?? string.Empty : string.Empty;
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-
-        var manifest = await _archiveService.ApplyArchiveAsync(localGame, stream, "pre_pull", _backupService, _snapshotService, ct);
-        var effectivePeerId = !string.IsNullOrWhiteSpace(peerDeviceId) ? peerDeviceId : manifest.SourceDeviceId;
-        if (!string.IsNullOrWhiteSpace(effectivePeerId))
-        {
-            _configStore.SetSyncRecord(localGame.Name, effectivePeerId, manifest.ContentHash, "pull");
-        }
-
-        // Notify peer so it also updates its sync_state baseline for future conflict detection.
         try
         {
-            var ackUrl = $"http://{host}:{port}/api/peer/games/{Uri.EscapeDataString(localGame.Name)}/ack-sync";
-            using var ackReq = new HttpRequestMessage(HttpMethod.Post, ackUrl)
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Add("X-Sync-Token", cfg.PairCode);
+            req.Headers.Add("X-Device-Id", cfg.DeviceId);
+            req.Headers.Add("X-App-Version", _options.EffectiveVersion);
+            if (!string.IsNullOrWhiteSpace(localGame.SyncKey))
             {
-                Content = JsonContent.Create(new AckSyncRequest
-                {
-                    DeviceId = cfg.DeviceId,
-                    ContentHash = manifest.ContentHash,
-                    Direction = "remote_pulled"
-                }, options: JsonOptions)
-            };
-            ackReq.Headers.Add("X-Sync-Token", cfg.PairCode);
-            using var _ = await _metaClient.SendAsync(ackReq, ct);
-        }
-        catch
-        {
-        }
+                req.Headers.Add("X-Game-Sync-Key", localGame.SyncKey);
+            }
 
-        return new SyncActionResult
+            using var resp = await _transferClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var errMsg = await ReadErrorMessageAsync(resp, ct);
+                throw new InvalidOperationException(errMsg);
+            }
+
+            var peerDeviceId = resp.Headers.TryGetValues("X-Device-Id", out var ids) ? ids.FirstOrDefault() ?? string.Empty : string.Empty;
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+
+            var (manifest, preBackupFile) = await _archiveService.ApplyArchiveAsync(localGame, stream, "pre_pull", _backupService, _snapshotService, ct);
+            var effectivePeerId = !string.IsNullOrWhiteSpace(peerDeviceId) ? peerDeviceId : manifest.SourceDeviceId;
+            if (!string.IsNullOrWhiteSpace(effectivePeerId))
+            {
+                _configStore.SetSyncRecord(localGame.Name, effectivePeerId, manifest.ContentHash, "pull", localGame.SyncKey);
+            }
+
+            // Notify peer so it also updates its sync_state baseline for future conflict detection.
+            try
+            {
+                var ackUrl = $"http://{host}:{port}/api/peer/games/{Uri.EscapeDataString(localGame.Name)}/ack-sync";
+                using var ackReq = new HttpRequestMessage(HttpMethod.Post, ackUrl)
+                {
+                    Content = JsonContent.Create(new AckSyncRequest
+                    {
+                        DeviceId = cfg.DeviceId,
+                        SyncKey = localGame.SyncKey,
+                        ContentHash = manifest.ContentHash,
+                        Direction = "remote_pulled"
+                    }, options: JsonOptions)
+                };
+                ackReq.Headers.Add("X-Sync-Token", cfg.PairCode);
+                ackReq.Headers.Add("X-App-Version", _options.EffectiveVersion);
+                if (!string.IsNullOrWhiteSpace(localGame.SyncKey))
+                {
+                    ackReq.Headers.Add("X-Game-Sync-Key", localGame.SyncKey);
+                }
+                using var _ = await _metaClient.SendAsync(ackReq, ct);
+            }
+            catch
+            {
+            }
+
+            const string okMsg = "已拉取到本机（本机旧存档已自动备份）";
+            _configStore.AddHistoryEntry(new SyncHistoryEntry
+            {
+                GameName = localGame.Name,
+                Action = "pull",
+                PeerName = peerLabel,
+                Success = true,
+                Message = okMsg,
+                BackupFile = preBackupFile ?? string.Empty
+            });
+
+            return new SyncActionResult
+            {
+                GameName = localGame.Name,
+                Action = "pull",
+                Success = true,
+                Message = okMsg,
+                ContentHash = manifest.ContentHash
+            };
+        }
+        catch (Exception ex)
         {
-            GameName = localGame.Name,
-            Action = "pull",
-            Success = true,
-            Message = "已拉取到本机（本机旧存档已自动备份）",
-            ContentHash = manifest.ContentHash
-        };
+            _configStore.AddHistoryEntry(new SyncHistoryEntry
+            {
+                GameName = localGame.Name,
+                Action = "pull",
+                PeerName = peerLabel,
+                Success = false,
+                Message = ex.Message
+            });
+            throw;
+        }
     }
 
     public async Task<SyncAllResponse> SyncAllAsync(string host, int port, CancellationToken ct = default)
@@ -401,16 +672,18 @@ public sealed class SyncService
 
         foreach (var rg in overview.Games)
         {
-            if (_configStore.FindGameByName(rg.Name) is not null)
+            if (_configStore.FindGameBySyncKeyOrName(rg.SyncKey, rg.Name) is not null)
             {
                 continue;
             }
 
             var added = _configStore.AddGame(new GameEntry
             {
+                SyncKey = rg.SyncKey,
                 Name = rg.Name,
                 Mode = rg.Mode,
                 Path = rg.RawPath,
+                IncludePatterns = rg.IncludePatterns?.ToList() ?? [],
                 ExcludePatterns = rg.ExcludePatterns.ToList(),
                 ProcessName = rg.ProcessName
             });
@@ -419,7 +692,7 @@ public sealed class SyncService
             {
                 try
                 {
-                    await PullCoverFromPeerAsync(host, port, rg.Name, added.Id, cfg.PairCode, ct);
+                    await PullCoverFromPeerAsync(host, port, rg.Name, added.SyncKey, added.Id, cfg.PairCode, ct);
                 }
                 catch
                 {
@@ -436,13 +709,44 @@ public sealed class SyncService
     {
         var (overview, _, _) = await FetchPeerOverviewAsync(host, port, ct);
         var cfg = _configStore.GetConfigSnapshot();
-        var localByName = _configStore.GetGames().ToDictionary(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase);
-        var remoteByName = overview.Games.ToDictionary(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase);
+        var localGames = _configStore.GetGames();
+        var remoteGames = overview.Games;
 
         var response = new SyncCoversResponse();
-        foreach (var (name, localGame) in localByName)
+        var matchedRemote = new HashSet<int>();
+        foreach (var localGame in localGames)
         {
-            if (!remoteByName.TryGetValue(name, out var remoteGame))
+            PeerGameDto? remoteGame = null;
+            for (var i = 0; i < remoteGames.Count; i++)
+            {
+                if (matchedRemote.Contains(i)) continue;
+                var rg = remoteGames[i];
+                if (!string.IsNullOrWhiteSpace(localGame.SyncKey) &&
+                    !string.IsNullOrWhiteSpace(rg.SyncKey) &&
+                    localGame.SyncKey.Trim().Equals(rg.SyncKey.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    remoteGame = rg;
+                    matchedRemote.Add(i);
+                    break;
+                }
+            }
+
+            if (remoteGame is null)
+            {
+                for (var i = 0; i < remoteGames.Count; i++)
+                {
+                    if (matchedRemote.Contains(i)) continue;
+                    var rg = remoteGames[i];
+                    if (localGame.Name.Trim().Equals(rg.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        remoteGame = rg;
+                        matchedRemote.Add(i);
+                        break;
+                    }
+                }
+            }
+
+            if (remoteGame is null)
             {
                 continue;
             }
@@ -461,7 +765,7 @@ public sealed class SyncService
                 }
                 else if (!localHasCover && remoteGame.HasCover)
                 {
-                    await PullCoverFromPeerAsync(host, port, localGame.Name, localGame.Id, cfg.PairCode, ct);
+                    await PullCoverFromPeerAsync(host, port, remoteGame.Name, localGame.SyncKey, localGame.Id, cfg.PairCode, ct);
                     response.PulledCount++;
                     response.Details.Add($"{localGame.Name}：已从对方拉取封面");
                 }
@@ -495,6 +799,11 @@ public sealed class SyncService
 
         using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
         req.Headers.Add("X-Sync-Token", pairCode);
+        req.Headers.Add("X-App-Version", _options.EffectiveVersion);
+        if (!string.IsNullOrWhiteSpace(localGame.SyncKey))
+        {
+            req.Headers.Add("X-Game-Sync-Key", localGame.SyncKey);
+        }
 
         using var resp = await _metaClient.SendAsync(req, ct);
         if (!resp.IsSuccessStatusCode)
@@ -508,6 +817,7 @@ public sealed class SyncService
         string host,
         int port,
         string gameName,
+        string? syncKey,
         string localGameId,
         string pairCode,
         CancellationToken ct)
@@ -515,6 +825,11 @@ public sealed class SyncService
         var url = $"http://{host}:{port}/api/peer/games/{Uri.EscapeDataString(gameName)}/cover";
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Add("X-Sync-Token", pairCode);
+        req.Headers.Add("X-App-Version", _options.EffectiveVersion);
+        if (!string.IsNullOrWhiteSpace(syncKey))
+        {
+            req.Headers.Add("X-Game-Sync-Key", syncKey);
+        }
 
         using var resp = await _metaClient.SendAsync(req, ct);
         if (!resp.IsSuccessStatusCode)
@@ -538,6 +853,7 @@ public sealed class SyncService
 
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Add("X-Sync-Token", cfg.PairCode);
+        req.Headers.Add("X-App-Version", _options.EffectiveVersion);
 
         var t0 = DateTime.UtcNow;
         using var resp = await _metaClient.SendAsync(req, ct);
@@ -551,6 +867,19 @@ public sealed class SyncService
 
         var overview = await resp.Content.ReadFromJsonAsync<PeerOverviewDto>(JsonOptions, ct)
             ?? throw new InvalidDataException("对方返回了空的状态数据");
+
+        var headerVer = resp.Headers.TryGetValues("X-App-Version", out var hdrVals)
+            ? hdrVals.FirstOrDefault()?.Trim()
+            : null;
+        var remoteVer = string.IsNullOrWhiteSpace(overview.AppVersion)
+            ? (string.IsNullOrWhiteSpace(headerVer) ? "unknown" : headerVer)
+            : overview.AppVersion.Trim();
+        if (!string.Equals(remoteVer, _options.EffectiveVersion, StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrWhiteSpace(headerVer) && !string.Equals(headerVer, _options.EffectiveVersion, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                $"软件版本不一致（本机 v{_options.EffectiveVersion}，对方 v{remoteVer}），已禁止传输，请将两台设备更新到相同版本");
+        }
 
         var rttMs = (long)(t1 - t0).TotalMilliseconds;
         var midLocalUtc = t0 + TimeSpan.FromMilliseconds(rttMs / 2.0);
@@ -642,6 +971,26 @@ public sealed class SyncService
             return "配对码不一致（401），请检查两台设备「设置」中的配对码";
         }
 
+        if (resp.StatusCode == HttpStatusCode.UpgradeRequired)
+        {
+            try
+            {
+                var body426 = await resp.Content.ReadAsStringAsync(ct);
+                if (!string.IsNullOrWhiteSpace(body426))
+                {
+                    using var doc = JsonDocument.Parse(body426);
+                    if (doc.RootElement.TryGetProperty("error", out var errProp))
+                    {
+                        return errProp.GetString() ?? "软件版本不一致（426），已禁止传输";
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return "软件版本不一致（426），请将两台设备更新到相同版本";
+        }
+
         try
         {
             var body = await resp.Content.ReadAsStringAsync(ct);
@@ -679,9 +1028,63 @@ public sealed class SyncService
         public string ContentHash { get; set; } = string.Empty;
     }
 
+    public async Task NotifyPeerChangeAsync(string host, int port, string reason, CancellationToken ct = default)
+    {
+        try
+        {
+            var cfg = _configStore.GetConfigSnapshot();
+            var url = $"http://{host}:{port}/api/peer/notify-change";
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(new PeerNotifyPayload
+                {
+                    Reason = string.IsNullOrWhiteSpace(reason) ? "games_updated" : reason.Trim()
+                }, options: JsonOptions)
+            };
+            req.Headers.Add("X-Sync-Token", cfg.PairCode);
+            req.Headers.Add("X-App-Version", _options.EffectiveVersion);
+
+            using var _ = await _metaClient.SendAsync(req, timeoutCts.Token);
+        }
+        catch
+        {
+        }
+    }
+
+    public void NotifyAllOnlinePeersInBackground(string reason)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                var peers = await GetPeersAsync(cts.Token);
+                var targets = peers.Where(p => p.Online && p.VersionCompatible).ToList();
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+
+                await Task.WhenAll(targets.Select(p => NotifyPeerChangeAsync(p.Host, p.Port, reason, cts.Token)));
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    public sealed class PeerNotifyPayload
+    {
+        public string Reason { get; set; } = string.Empty;
+    }
+
     public sealed class AckSyncRequest
     {
         public string DeviceId { get; set; } = string.Empty;
+        public string SyncKey { get; set; } = string.Empty;
         public string ContentHash { get; set; } = string.Empty;
         public string Direction { get; set; } = string.Empty;
     }

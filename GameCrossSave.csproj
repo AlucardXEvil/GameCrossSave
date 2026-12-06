@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GameCrossSave</AssemblyName>
     <RootNamespace>GameCrossSave</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>GameCrossSave</Product>
     <Authors>https://space.bilibili.com/1736447535</Authors>
     <Description>轻量级局域网游戏存档同步工具（完全免费开源）</Description>

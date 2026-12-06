@@ -27,7 +27,7 @@ public sealed class BackupService
         return Path.Combine(_configStore.BackupsRootDir, folder);
     }
 
-    public BackupEntry? CreateBackup(GameEntry game, string reason)
+    public BackupEntry? CreateBackup(GameEntry game, string reason, string? note = null)
     {
         var snapshot = _snapshotService.CaptureSnapshot(game);
         if (!snapshot.Exists || snapshot.FileCount == 0)
@@ -40,6 +40,11 @@ public sealed class BackupService
         Directory.CreateDirectory(backupDir);
 
         var safeReason = PathHelper.SanitizeFolderName(string.IsNullOrWhiteSpace(reason) ? "manual" : reason);
+        var cleanNote = (note ?? string.Empty).Trim();
+        if (cleanNote.Length > 120)
+        {
+            cleanNote = cleanNote[..120];
+        }
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
         var fileName = $"{stamp}_{safeReason}.zip";
         var targetZip = Path.Combine(backupDir, fileName);
@@ -53,6 +58,7 @@ public sealed class BackupService
             CreatedAtUtc = DateTime.UtcNow,
             SourceDeviceId = cfg.DeviceId,
             SourceDeviceName = cfg.DeviceName,
+            Note = cleanNote,
             Files = snapshot.Files
         };
 
@@ -99,7 +105,8 @@ public sealed class BackupService
             CreatedAtUtc = manifest.CreatedAtUtc,
             Reason = safeReason,
             SizeBytes = fi.Length,
-            FileCount = snapshot.FileCount
+            FileCount = snapshot.FileCount,
+            Note = cleanNote
         };
     }
 
@@ -121,6 +128,7 @@ public sealed class BackupService
                 var reason = "backup";
                 var createdUtc = fi.CreationTimeUtc;
                 var fileCount = 0;
+                var note = string.Empty;
 
                 var stem = Path.GetFileNameWithoutExtension(name);
                 var parts = stem.Split('_', 4);
@@ -148,6 +156,7 @@ public sealed class BackupService
                         if (manifest is not null)
                         {
                             fileCount = manifest.Files.Count;
+                            note = manifest.Note?.Trim() ?? string.Empty;
                             if (manifest.CreatedAtUtc != default)
                             {
                                 createdUtc = manifest.CreatedAtUtc;
@@ -166,7 +175,8 @@ public sealed class BackupService
                     CreatedAtUtc = createdUtc,
                     Reason = reason,
                     SizeBytes = fi.Length,
-                    FileCount = fileCount
+                    FileCount = fileCount,
+                    Note = note
                 });
             }
             catch
@@ -178,7 +188,7 @@ public sealed class BackupService
         return result.OrderByDescending(b => b.CreatedAtUtc).ToList();
     }
 
-    public async Task<ArchiveManifest> RestoreBackupAsync(GameEntry game, string backupFileName, ArchiveService archiveService)
+    public async Task<(ArchiveManifest Manifest, string? PreBackupFile)> RestoreBackupAsync(GameEntry game, string backupFileName, ArchiveService archiveService)
     {
         if (string.IsNullOrWhiteSpace(backupFileName) ||
             backupFileName.Contains('/') ||
