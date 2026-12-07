@@ -1062,7 +1062,7 @@
       <div class="form-group">
         <label>设备名称</label>
         <input type="text" id="settingDeviceName" />
-        <div class="field-help">在局域网设备列表中显示的名字，例如“台式机”或“ROG掌机”。</div>
+        <div class="field-help">在局域网设备列表中显示的名字，例如“主力台式机”、“笔记本”或“Windows 掌机”。</div>
       </div>
       <div class="form-group">
         <label>局域网配对码</label>
@@ -1195,7 +1195,7 @@
       <h2>使用说明</h2>
       <div class="help-step">
         <div class="help-step-title">1. 两台设备连入同一局域网</div>
-        <div class="help-step-desc">在台式机和 ROG 掌机上同时打开 GameCrossSave，确保右上角「配对码」一致。初次运行若弹出 Windows 防火墙请允许“专用网络”访问。</div>
+        <div class="help-step-desc">在需要同步的两台 Windows 设备（台式机、笔记本或 Windows 掌机）上同时打开 GameCrossSave，确保右上角「配对码」一致。初次运行若弹出 Windows 防火墙请允许“专用网络”访问。</div>
       </div>
       <div class="help-step">
         <div class="help-step-title">2. 配置游戏并匹配（支持不同名称合并与路径校验）</div>
@@ -1509,7 +1509,7 @@
     function renderPeers(peers) {
       const container = document.getElementById("peerList");
       if (!peers || peers.length === 0) {
-        container.innerHTML = `<div class="guided-empty">暂未发现其他设备 — 请在另一台电脑（如 ROG 掌机）上也打开 GameCrossSave，或在下方手动添加对方 IP。</div>`;
+        container.innerHTML = `<div class="guided-empty">暂未发现其他设备 — 请在另一台 Windows 设备（台式机 / 笔记本 / Windows 掌机）上也打开 GameCrossSave，或在下方手动添加对方 IP。</div>`;
         selectedPeer = null;
         updatePeerButtons();
         return;
